@@ -5,8 +5,9 @@
    the surface slowly breathes. Three optimisers descend into its basins
    along dashed routes and one climbs back out (unlearning); a sparse
    constellation — a properly coloured graph — hangs above it.
-   Native scroll position picks a point between per-section viewpoints and
-   the camera is damped toward it. No scroll hijacking.
+   The camera is fixed: it never turns, zooms or travels. Scrolling only
+   slides the picture up the screen, much slower than the page, the way a
+   distant backdrop moves. No scroll hijacking.
    ========================================================================== */
 
 (function () {
@@ -49,10 +50,6 @@
   function smooth(e0, e1, x) {
     const t = clamp((x - e0) / (e1 - e0), 0, 1);
     return t * t * (3 - 2 * t);
-  }
-
-  function easeInOut(t) {
-    return t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
   }
 
   const fract = (x) => x - Math.floor(x);
@@ -348,124 +345,28 @@
 
   const basins = mean(minima.map((m) => ground(m[0], m[1])));
 
-  /* Viewpoints ---------------------------------------------------------
-     t: look-at target, d: distance, yaw/pitch in radians, shift: where the
-     target sits horizontally (-1 left margin … 1 right margin, wide screens
-     only). */
+  /* Viewpoint -----------------------------------------------------------
+     One camera, low over the chart, looking across the basins to the far
+     rim. t: look-at target, d: distance, yaw/pitch in radians, shift: where
+     the target sits horizontally (0 centre … 1 right margin, wide screens
+     only). It does not move. Scrolling slides the finished picture up the
+     screen by DRIFT pixels per pixel of scroll, capped at a fraction of
+     the viewport so long pages do not run off the edge of the chart. */
 
-  const VIEWS = {
-    // Low over the chart, looking across the basins to the far rim.
-    hero: { t: [90, -70, 60], d: 1120, yaw: 0.62, pitch: 0.27, shift: 0.45 },
-    // Straight down onto the basins: a contour plot with the descents on it.
-    research: { t: basins, d: 1080, yaw: 1.2, pitch: 1.08, shift: 1.05 },
-    // Across to the western rise.
-    publications: { t: ground(-1.15, 0.75), d: 860, yaw: -0.4, pitch: 0.42, shift: -0.7 },
-    // A slow pan around the eastern hill.
-    experienceA: { t: ground(1.2, 0.9), d: 800, yaw: 0.95, pitch: 0.34, shift: 0.9 },
-    experienceB: { t: ground(1.2, 0.9), d: 780, yaw: 1.4, pitch: 0.3, shift: 0.9 },
-    // Orbit the middle of the chart.
-    projectsA: { t: [0, -90, 0], d: 1180, yaw: 2.3, pitch: 0.36, shift: 0.9 },
-    projectsB: { t: [0, -90, 0], d: 1180, yaw: 3.8, pitch: 0.32, shift: 0.9 },
-    // Pull back above everything.
-    contact: { t: [0, -60, 0], d: 2500, yaw: 4.4, pitch: 1.1, shift: 0.4 },
-  };
+  const VIEW = { t: [90, -70, 60], d: 1120, yaw: 0.62, pitch: 0.27, shift: 0.45 };
+  const DRIFT = 0.14;
+  const DRIFT_CAP = 0.42;
 
-  const newView = () => ({ t: [0, 0, 0], d: 0, yaw: 0, pitch: 0, shift: 0 });
-
-  function copyView(src, out) {
-    out.t[0] = src.t[0];
-    out.t[1] = src.t[1];
-    out.t[2] = src.t[2];
-    out.d = src.d;
-    out.yaw = src.yaw;
-    out.pitch = src.pitch;
-    out.shift = src.shift;
-    return out;
-  }
-
-  function blendView(a, b, t, out) {
-    out.t[0] = lerp(a.t[0], b.t[0], t);
-    out.t[1] = lerp(a.t[1], b.t[1], t);
-    out.t[2] = lerp(a.t[2], b.t[2], t);
-    // Distance blends in log space so zooms feel even.
-    out.d = Math.exp(lerp(Math.log(a.d), Math.log(b.d), t));
-    out.yaw = lerp(a.yaw, b.yaw, t);
-    out.pitch = lerp(a.pitch, b.pitch, t);
-    out.shift = lerp(a.shift, b.shift, t);
-    return out;
-  }
-
-  /* Scroll → viewpoint ------------------------------------------------- */
-
-  let keys = [];
   let vh = window.innerHeight;
+  let scrollMax = 1;
 
   function measure() {
     vh = window.innerHeight;
-    const y = window.scrollY;
-    const max = Math.max(1, root.scrollHeight - vh);
-    const box = (id) => {
-      const el = document.getElementById(id);
-      if (!el) return null;
-      const r = el.getBoundingClientRect();
-      return { top: r.top + y, h: r.height };
-    };
-    // Each section holds its viewpoint (or pans A → B) while it fills the
-    // viewport; the camera only travels while a section boundary crosses
-    // the middle of the screen (a band 0.3 viewport tall).
-    const plan = [
-      ["hero", VIEWS.hero],
-      ["research", VIEWS.research],
-      ["publications", VIEWS.publications],
-      ["experience", VIEWS.experienceA, VIEWS.experienceB],
-      ["projects", VIEWS.projectsA, VIEWS.projectsB],
-    ];
-    const k = [];
-    plan.forEach((step, i) => {
-      const b = i === 0 ? { top: 0, h: (box("research") || { top: vh }).top } : box(step[0]);
-      if (!b) return;
-      let sIn = i === 0 ? 0 : b.top - vh * 0.35;
-      // Short sections keep their view until their top nears the header.
-      let sOut = Math.max(b.top + b.h - vh * 0.65, b.top - vh * 0.05);
-      // The last section orbits until the footer arrives; the pull-back
-      // takes only the final stretch of scroll.
-      if (i === plan.length - 1) sOut = Math.max(sOut, max - vh * 0.12);
-      if (sOut < sIn) sIn = sOut = (sIn + sOut) / 2;
-      k.push({ s: sIn, v: step[1], sv: step[1] });
-      k.push({ s: sOut, v: step[2] || step[1], sv: step[1], pan: !!step[2] });
-    });
-    k.push({ s: max, v: VIEWS.contact, sv: VIEWS.contact });
-    for (let i = 1; i < k.length; i += 1) {
-      k[i].s = clamp(Math.max(k[i].s, k[i - 1].s), 0, max);
-    }
-    keys = k;
+    scrollMax = Math.max(1, root.scrollHeight - vh);
   }
 
-  function segment(s) {
-    for (let i = 0; i < keys.length - 1; i += 1) {
-      if (s < keys[i + 1].s) {
-        const a = keys[i];
-        const b = keys[i + 1];
-        return { a, b, t: b.s > a.s ? clamp((s - a.s) / (b.s - a.s), 0, 1) : 1 };
-      }
-    }
-    return null;
-  }
-
-  function viewAt(s, out) {
-    if (s <= keys[0].s) return copyView(keys[0].v, out);
-    const g = segment(s);
-    if (!g) return copyView(keys[keys.length - 1].v, out);
-    const t = g.b.pan ? g.t : easeInOut(g.t);
-    return blendView(g.a.v, g.b.v, t, out);
-  }
-
-  // Reduced motion / static fallback: one viewpoint per section.
-  function staticView(s) {
-    if (s <= keys[0].s) return keys[0].sv;
-    const g = segment(s);
-    if (!g) return keys[keys.length - 1].sv;
-    return g.t < 0.5 || g.b.pan ? g.a.sv : g.b.sv;
+  function driftAt(s) {
+    return Math.min(DRIFT * scrollMax, DRIFT_CAP * vh) * clamp(s / scrollMax, 0, 1);
   }
 
   /* Palette ------------------------------------------------------------
@@ -531,13 +432,13 @@
     "invariant gl_Position;",
     "uniform vec3 u_eye; uniform vec3 u_r; uniform vec3 u_u; uniform vec3 u_f;",
     "uniform vec2 u_res; uniform float u_cx; uniform float u_focal; uniform float u_d; uniform float u_time;",
-    "uniform vec2 u_off;",
+    "uniform vec2 u_off; uniform float u_cy;",
     GLSL_SWELL,
     "vec4 project(vec3 pos) {",
     "  vec3 d = pos - u_eye;",
     "  float z = dot(d, u_f);",
     "  const float n = 30.0; const float f = 9000.0;",
-    "  return vec4((u_cx + u_off.x) * z + dot(d, u_r) * u_focal * 2.0 / u_res.x, u_off.y * z + dot(d, u_u) * u_focal * 2.0 / u_res.y,",
+    "  return vec4((u_cx + u_off.x) * z + dot(d, u_r) * u_focal * 2.0 / u_res.x, (u_cy + u_off.y) * z + dot(d, u_u) * u_focal * 2.0 / u_res.y,",
     "              z * (f + n) / (f - n) - 2.0 * f * n / (f - n), z);",
     "}",
     "float fog(float z) {",
@@ -587,7 +488,7 @@
     GLSL_SWELL,
     GLSL_LOSS,
     "uniform float c_step; uniform float c_lw; uniform float c_scrim; uniform float c_col; uniform float c_dpr;",
-    "uniform float c_focus; uniform float c_alpha; uniform float c_fade;",
+    "uniform float c_focus; uniform float c_alpha;",
     "uniform vec3 c_ink; uniform vec3 c_accent; uniform vec2 c_view; uniform vec3 c_ptr;",
     "void main() {",
     "  float c = (c_relief * loss(v_xz / c_scale) + swell(v_xz, c_time)) / c_step;",
@@ -601,7 +502,7 @@
     // Scrim: everything dims behind the text column.
     "  float sc = mix(c_scrim, 1.0, smoothstep(c_col - 40.0, c_col + 90.0, abs(px.x - c_view.x * 0.5)));",
     "  float prox = max(0.0, 1.0 - distance(px, c_ptr.xy) / 220.0);",
-    "  a *= v_fade * sc * c_alpha * c_fade;",
+    "  a *= v_fade * sc * c_alpha;",
     "  a *= 1.0 + 0.9 * prox * prox * c_ptr.z;",
     "  a *= 1.0 + c_focus * (1.5 * v_spot - 0.4 * (1.0 - v_spot));",
     "  a = clamp(a, 0.0, 1.0);",
@@ -614,7 +515,7 @@
     VS_COMMON,
     "attribute vec3 a_pos; attribute float a_ci; attribute vec4 a_p; attribute vec3 a_q;",
     "uniform float u_scrimMin; uniform float u_col; uniform float u_dpr; uniform float u_alpha;",
-    "uniform float u_focusOn; uniform float u_fade;",
+    "uniform float u_focusOn;",
     "uniform float u_focus[" + GROUPS + "];",
     "uniform vec3 u_pal[" + COLORS + "];",
     "varying vec4 v_col; varying float v_halo;",
@@ -651,7 +552,7 @@
     "  float z = gl_Position.w;",
     "  float px = (gl_Position.x / max(z, 1.0) * 0.5 + 0.5) * u_res.x;",
     "  float sc = mix(u_scrimMin, 1.0, smoothstep(u_col - 40.0, u_col + 90.0, abs(px - u_res.x * 0.5)));",
-    "  a *= fog(z) * fm * sc * u_alpha * u_fade;",
+    "  a *= fog(z) * fm * sc * u_alpha;",
     "  v_col = vec4(col, clamp(a, 0.0, 1.0));",
     "#ifdef POINTS",
     "  float size = clamp(a_q.z * u_focal / max(z, 30.0), 2.2, 5.0) * (1.0 + grow) * (1.0 + 0.3 * f * u_focusOn);",
@@ -777,12 +678,7 @@
   let staticMode = reduceMQ.matches;
   let quality = 0; // 0 full, 1 reduced; static mode is the last step.
 
-  const cam = newView();
-  const goal = newView();
-  const view = newView();
-  const fromView = newView();
-  let shown = null;
-  let fadeT = 1;
+  let drift = 0; // how far the picture has slid up, in CSS pixels
 
   const ptr = { x: 0, y: 0, tx: 0, ty: 0, s: 0, on: false, moved: 0 };
   const focus = {
@@ -790,7 +686,6 @@
     spot: new Float32Array([0, 0, 1, 0]),
     amt: 0,
     target: 0,
-    c: [0, 0, 0],
   };
 
   let recolorOrder = null;
@@ -823,8 +718,9 @@
 
   /* Drawing ------------------------------------------------------------ */
 
-  function camera(prog, v, t) {
+  function camera(prog, t, lift) {
     const u = prog.u;
+    const v = VIEW;
     const cp = Math.cos(v.pitch);
     const sp = Math.sin(v.pitch);
     const cy = Math.cos(v.yaw);
@@ -835,13 +731,14 @@
     gl.uniform3f(u.u_u, -sy * sp, cp, -cy * sp);
     gl.uniform2f(u.u_res, W, H);
     gl.uniform1f(u.u_cx, (v.shift * shiftMax * 2) / W);
+    gl.uniform1f(u.u_cy, (lift * 2) / H);
     gl.uniform1f(u.u_focal, focal);
     gl.uniform1f(u.u_d, v.d);
     gl.uniform1f(u.u_time, t);
     gl.uniform2f(u.u_off, 0, 0);
   }
 
-  function draw(v, fade) {
+  function draw(lift) {
     const moving = !staticMode;
     const t = moving ? time : 9.5;
     const scrim = compact ? theme.scrim * 0.8 : theme.scrim;
@@ -853,7 +750,7 @@
     gl.colorMask(false, false, false, false);
     gl.enable(gl.POLYGON_OFFSET_FILL);
     gl.useProgram(progDepth.p);
-    camera(progDepth, v, t);
+    camera(progDepth, t, lift);
     gl.uniform1f(progDepth.u.u_radius, RADIUS);
     gl.uniform4fv(progDepth.u.u_spot, focus.spot);
     bindTerrain();
@@ -865,7 +762,7 @@
     // 2. Contours.
     let u = progContour.u;
     gl.useProgram(progContour.p);
-    camera(progContour, v, t);
+    camera(progContour, t, lift);
     gl.uniform1f(u.u_radius, RADIUS);
     gl.uniform4fv(u.u_spot, focus.spot);
     gl.uniform1f(u.c_time, t);
@@ -878,7 +775,6 @@
     gl.uniform1f(u.c_dpr, dpr);
     gl.uniform1f(u.c_focus, focus.amt);
     gl.uniform1f(u.c_alpha, theme.alpha);
-    gl.uniform1f(u.c_fade, fade);
     gl.uniform3fv(u.c_ink, theme.ink);
     gl.uniform3fv(u.c_accent, theme.accent);
     gl.uniform2f(u.c_view, W, H);
@@ -889,14 +785,13 @@
     [progL, progP].forEach((prog) => {
       u = prog.u;
       gl.useProgram(prog.p);
-      camera(prog, v, t);
+      camera(prog, t, lift);
       gl.uniform1f(u.u_scrimMin, scrim);
       gl.uniform1f(u.u_col, col);
       gl.uniform1f(u.u_dpr, dpr);
       gl.uniform1f(u.u_alpha, theme.marks);
       gl.uniform1f(u.u_focusOn, focus.amt);
       gl.uniform1fv(u.u_focus, focus.groups);
-      gl.uniform1f(u.u_fade, fade);
       gl.uniform3fv(u.u_pal, palFlat);
       if (prog === progL) {
         // GL lines are one device pixel wide; on dense screens draw them
@@ -1029,37 +924,23 @@
     last = now;
 
     if (staticMode) {
-      const want = staticView(window.scrollY);
-      if (!shown) {
-        shown = want;
-        fadeT = 1;
-      } else if (want !== shown) {
-        copyView(shown, fromView);
-        shown = want;
-        fadeT = 0;
-      }
+      // Reduced motion: a still picture that stays put while the page scrolls.
       focus.amt = focus.target;
       stepRecolor(dt);
       stepRunners(9.5);
       upload();
-      fadeT = Math.min(1, fadeT + dt / 0.7);
       gl.clear(gl.COLOR_BUFFER_BIT);
-      if (fadeT < 1) {
-        const t = easeInOut(fadeT);
-        draw(fromView, 1 - t);
-        draw(shown, t);
-        raf = requestAnimationFrame(frame);
-      } else {
-        draw(shown, 1);
-        if (recolorOrder) raf = requestAnimationFrame(frame);
-      }
+      draw(0);
       reveal();
+      if (recolorOrder) raf = requestAnimationFrame(frame);
       return;
     }
 
-    // Camera: damped toward the scroll-driven goal.
-    viewAt(window.scrollY, goal);
-    blendView(cam, goal, 1 - Math.exp(-dt * 3.6), cam);
+    // The picture follows the scroll position, lightly smoothed so wheel
+    // steps do not show.
+    const goal = driftAt(window.scrollY);
+    drift = lerp(drift, goal, 1 - Math.exp(-dt * 14));
+    if (Math.abs(drift - goal) < 0.05) drift = goal;
 
     const kp = 1 - Math.exp(-dt * 6);
     ptr.x = lerp(ptr.x, ptr.tx, kp);
@@ -1068,27 +949,13 @@
     focus.amt = lerp(focus.amt, focus.target, 1 - Math.exp(-dt * 5));
     if (!focus.target && focus.amt < 0.002) focus.amt = 0;
 
-    copyView(cam, view);
-    if (ptr.s > 0.001) {
-      view.yaw += (ptr.x / W - 0.5) * 0.06 * ptr.s;
-      view.pitch += (ptr.y / H - 0.5) * 0.035 * ptr.s;
-    }
-    if (focus.amt > 0.001) {
-      const pull = 0.16 * focus.amt;
-      view.t[0] = lerp(view.t[0], focus.c[0], pull);
-      view.t[1] = lerp(view.t[1], focus.c[1], pull);
-      view.t[2] = lerp(view.t[2], focus.c[2], pull);
-    }
-
     time += dt;
     stepRecolor(dt);
 
-    // Once the camera has settled and nothing is happening, ambient motion
-    // runs at half rate to save battery.
+    // While nothing is changing, ambient motion runs at half rate to save
+    // battery.
     const settled =
-      Math.abs(cam.t[0] - goal.t[0]) + Math.abs(cam.t[1] - goal.t[1]) + Math.abs(cam.t[2] - goal.t[2]) < 0.6 &&
-      Math.abs(cam.d - goal.d) < 0.6 &&
-      Math.abs(cam.yaw - goal.yaw) < 0.0015 &&
+      drift === goal &&
       Math.abs(focus.amt - focus.target) < 0.01 &&
       now - ptr.moved > 1200 &&
       !recolorOrder &&
@@ -1097,7 +964,7 @@
       stepRunners(time);
       upload();
       gl.clear(gl.COLOR_BUFFER_BIT);
-      draw(view, 1);
+      draw(drift);
       lastDraw = now;
       if (!settled) watchPerf(dt);
       reveal();
@@ -1121,8 +988,7 @@
 
   function setStatic(on) {
     staticMode = on;
-    shown = null;
-    if (!on) viewAt(window.scrollY, cam);
+    if (!on) drift = driftAt(window.scrollY);
     perf.frames = perf.slow = perf.warm = 0;
     kick();
   }
@@ -1130,7 +996,7 @@
   /* Foreground ↔ background links ---------------------------------------
      Hover (mouse), keyboard focus or tap (touch) on anything with a
      data-graph attribute picks out its place on the chart: the contours
-     there warm to the accent colour and the camera leans toward it.
+     there warm to the accent colour. The camera stays where it is.
      spot: [u, v, radius]; groups: marks that brighten with it. */
 
   const WEST = [-1.15, 0.75, 0.75];
@@ -1154,11 +1020,6 @@
     recolor: { groups: SKY },
   };
 
-  const skyCentre = (function () {
-    const pts = cloud.map((i) => [Pf[i * STRIDE], Pf[i * STRIDE + 1], Pf[i * STRIDE + 2]]);
-    return mean(pts);
-  })();
-
   let hoverEl = null;
   let focusEl = null;
   let tapEl = null;
@@ -1176,13 +1037,8 @@
       focus.groups.fill(0);
       found.forEach((k) => (k.groups || []).forEach((g) => (focus.groups[g] = 1)));
       const spot = (found.filter((k) => k.spot)[0] || {}).spot;
-      if (spot) {
-        focus.spot.set([spot[0] * S, spot[1] * S, spot[2] * S, 1]);
-        focus.c = ground(spot[0], spot[1]);
-      } else {
-        focus.spot[3] = 0;
-        focus.c = skyCentre;
-      }
+      if (spot) focus.spot.set([spot[0] * S, spot[1] * S, spot[2] * S, 1]);
+      else focus.spot[3] = 0;
       focus.target = 1;
     }
     kick();
@@ -1240,8 +1096,7 @@
     syncLinked();
   });
 
-  /* Pointer layer (desktop): contours near the cursor darken a little,
-     and the camera leans a degree or two toward it. */
+  /* Pointer layer (desktop): contours near the cursor darken a little. */
 
   window.addEventListener(
     "pointermove",
@@ -1368,7 +1223,6 @@
 
   syncTheme();
   resize();
-  viewAt(window.scrollY, cam);
-  if (!staticMode) cam.d *= 1.15; // a short settle on arrival
+  if (!staticMode) drift = driftAt(window.scrollY);
   kick();
 })();
