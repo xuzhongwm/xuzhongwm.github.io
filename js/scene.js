@@ -1,11 +1,10 @@
 /* ==========================================================================
-   Background scene — a model you scroll through
-   Raw WebGL, no library. A transformer stack (token row, layer sheets,
-   residual rails, attention arcs, a mixture-of-experts router, an output
-   distribution) with forward (cool) and backward (warm) passes running
-   through it. Around it: a retrieval memory feeding the context (in-context
-   knowledge editing), a loss landscape with three descent paths and an
-   unlearning ascent, the accelerator die underneath, and an embedding cloud.
+   Background scene — a loss landscape, drawn like a survey chart
+   Raw WebGL, no library. One surface, rendered only as hairline contour
+   lines (every fifth one heavier, as on a topographic map) that drift as
+   the surface slowly breathes. Three optimisers descend into its basins
+   along dashed routes and one climbs back out (unlearning); a sparse
+   constellation — a properly coloured graph — hangs above it.
    Native scroll position picks a point between per-section viewpoints and
    the camera is damped toward it. No scroll hijacking.
    ========================================================================== */
@@ -20,7 +19,7 @@
     alpha: true,
     antialias: true,
     premultipliedAlpha: true,
-    depth: false,
+    depth: true,
     stencil: false,
     powerPreference: "low-power",
   };
@@ -30,8 +29,9 @@
   } catch (e) {
     gl = null;
   }
-  // No WebGL: the static dotted hero texture stays as the fallback.
-  if (!gl) return;
+  // No WebGL (or no screen-space derivatives, which the contour lines are
+  // built on): the static dotted hero texture stays as the fallback.
+  if (!gl || !gl.getExtension("OES_standard_derivatives")) return;
 
   const root = document.documentElement;
   const reduceMQ = window.matchMedia("(prefers-reduced-motion: reduce)");
@@ -55,6 +55,8 @@
     return t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
   }
 
+  const fract = (x) => x - Math.floor(x);
+
   // Seeded so the scene has the same shape on every visit.
   let seed = 3193;
   function rand() {
@@ -68,40 +70,111 @@
     return (rand() + rand() + rand() + rand() - 2) / 2;
   }
 
-  function bezier(p0, p1, p2, p3, s) {
-    const u = 1 - s;
-    const a = u * u * u;
-    const b = 3 * u * u * s;
-    const c = 3 * u * s * s;
-    const d = s * s * s;
-    return [
-      a * p0[0] + b * p1[0] + c * p2[0] + d * p3[0],
-      a * p0[1] + b * p1[1] + c * p2[1] + d * p3[1],
-      a * p0[2] + b * p1[2] + c * p2[2] + d * p3[2],
-    ];
-  }
-
   const dist2 = (p, q) => (p[0] - q[0]) ** 2 + (p[1] - q[1]) ** 2 + (p[2] - q[2]) ** 2;
 
-  /* Geometry -----------------------------------------------------------
-     Every vertex: x y z | colour index | w ph group alpha | rate offset size.
-     w is a position along whatever moves through that element (layer
-     height for the forward/backward passes, distance along a path for
-     pulses); the vertex shader does all the animation. */
+  /* The surface ----------------------------------------------------------
+     A broad bowl with three basins near the middle (one per descent) and a
+     few hills and hollows further out. (u, v) are world x and z over S. */
 
   const compact = Math.min(window.innerWidth, window.innerHeight) < 620;
-  const STRIDE = 11;
 
-  const G = {
-    NEURON: 0, FORGET: 1, ATTN: 2, MOE: 3, OUT: 4, LAND: 5, DESCENT: 6,
-    ASCENT: 7, MEMORY: 8, BEAM: 9, CHIP: 10, CLOUD: 11, CLOUD_EDGE: 12,
-  };
-  const GROUPS = 13;
-  const C = {
-    NEURON: 0, RAIL: 1, ATTN: 2, MOE: 3, OUT: 4, LAND: 5, ACC: 6, COST: 7,
-    FORMAT: 8, ASCENT: 9, MEMORY: 10, BEAM: 11, CHIP: 12, EDGE: 13, CLOUD: 14,
-  };
-  const COLORS = 18;
+  const S = 1000; // world units per unit of (u, v)
+  const RELIEF = 210; // world height per unit of loss
+  const STEP = 7; // contour interval, world units
+  const RADIUS = 2600; // the chart fades out toward this distance
+
+  function gb(u, v, a, b, s) {
+    return Math.exp(-((u - a) * (u - a) + (v - b) * (v - b)) / (2 * s * s));
+  }
+
+  // amplitude, centre u, centre v, width. The first three are the basins.
+  const BUMPS = [
+    [-0.95, -0.42, -0.3, 0.26],
+    [-0.8, 0.52, -0.24, 0.22],
+    [-0.85, 0.05, 0.58, 0.24],
+    [0.55, -1.15, 0.75, 0.42],
+    [0.5, 1.2, 0.9, 0.46],
+    [0.6, 1.0, -1.15, 0.4],
+    [-0.45, -1.3, -1.0, 0.5],
+    [0.35, -0.2, 1.75, 0.5],
+    [-0.3, 1.9, -0.1, 0.55],
+  ];
+
+  function loss(u, v) {
+    let h =
+      0.16 * (u * u + v * v) +
+      0.1 * Math.sin(3.1 * u + 0.4) * Math.cos(2.7 * v - 0.3) +
+      0.05 * Math.sin(5.2 * u - 1.3 * v + 1.0);
+    for (let k = 0; k < BUMPS.length; k += 1) h += BUMPS[k][0] * gb(u, v, BUMPS[k][1], BUMPS[k][2], BUMPS[k][3]);
+    return h;
+  }
+
+  // The same function for the fragment shader, which evaluates it per pixel
+  // so the contours come out as smooth curves rather than mesh facets.
+  const GLSL_LOSS = (function () {
+    const f = (x) => x.toFixed(5);
+    return [
+      "float loss(vec2 p) {",
+      "  float h = 0.16 * dot(p, p) + 0.1 * sin(3.1 * p.x + 0.4) * cos(2.7 * p.y - 0.3) + 0.05 * sin(5.2 * p.x - 1.3 * p.y + 1.0);",
+      "  vec2 d;",
+    ]
+      .concat(
+        BUMPS.map(
+          (b) =>
+            "  d = p - vec2(" + f(b[1]) + ", " + f(b[2]) + "); h += " + f(b[0]) + " * exp(-dot(d, d) * " + f(1 / (2 * b[3] * b[3])) + ");"
+        )
+      )
+      .concat(["  return h;", "}"])
+      .join("\n");
+  })();
+
+  // A point on the resting surface, optionally lifted off it.
+  const ground = (u, v, lift) => [u * S, RELIEF * loss(u, v) + (lift || 0), v * S];
+
+  function slope(u, v) {
+    const e = 1e-3;
+    return [(loss(u + e, v) - loss(u - e, v)) / (2 * e), (loss(u, v + e) - loss(u, v - e)) / (2 * e)];
+  }
+
+  // Grid of (x, z, resting height): the shape that hides what lies behind
+  // it. The vertex shader adds the slow swell.
+  const TN = compact ? 110 : 160;
+  const terrainV = new Float32Array(TN * TN * 3);
+  let terrainI = null;
+  (function () {
+    const at = (i) => -RADIUS + (2 * RADIUS * i) / (TN - 1);
+    for (let j = 0; j < TN; j += 1) {
+      for (let i = 0; i < TN; i += 1) {
+        const k = (j * TN + i) * 3;
+        terrainV[k] = at(i);
+        terrainV[k + 1] = at(j);
+        terrainV[k + 2] = RELIEF * loss(at(i) / S, at(j) / S);
+      }
+    }
+    const idx = [];
+    for (let j = 0; j < TN - 1; j += 1) {
+      for (let i = 0; i < TN - 1; i += 1) {
+        // Skip the corners, which lie outside the faded edge anyway.
+        const x = Math.min(Math.abs(at(i)), Math.abs(at(i + 1)));
+        const z = Math.min(Math.abs(at(j)), Math.abs(at(j + 1)));
+        if (Math.hypot(x, z) > RADIUS) continue;
+        const a = j * TN + i;
+        idx.push(a, a + 1, a + TN, a + 1, a + TN + 1, a + TN);
+      }
+    }
+    terrainI = new Uint16Array(idx);
+  })();
+
+  /* Things on and above the surface --------------------------------------
+     Every vertex: x y z | colour index | w ph group alpha | rate offset size.
+     w is a position along a route (for the trail behind each optimiser), a
+     flash amount for constellation points, or -1 for plain marks. */
+
+  const STRIDE = 11;
+  const G = { DESCENT: 0, ASCENT: 1, CLOUD: 2, CLOUD_EDGE: 3 };
+  const GROUPS = 4;
+  const C = { ROUTE: 0, CLIMB: 1, EDGE: 2, CLOUD: 3 };
+  const COLORS = 7;
 
   const P = [];
   const L = [];
@@ -116,217 +189,6 @@
     const we = w1 == null ? ws : w1;
     L.push(p[0], p[1], p[2], ci, ws, ph, g, a, rate || 0, off || 0, 0);
     L.push(q[0], q[1], q[2], ci, we, ph, g, a, rate || 0, off || 0, 0);
-  }
-
-  function path(points, ci, g, a, size, rate, off, pathAlpha) {
-    for (let k = 0; k < points.length; k += 1) {
-      point(points[k], ci, g, a, size, k / (points.length - 1), rate, off);
-      if (k > 0 && pathAlpha) line(points[k - 1], points[k], ci, g, pathAlpha);
-    }
-  }
-
-  function box(c, s, ci, g, a) {
-    const v = [];
-    for (let i = 0; i < 8; i += 1) {
-      v.push([c[0] + (i & 1 ? s : -s), c[1] + (i & 2 ? s : -s), c[2] + (i & 4 ? s : -s)]);
-    }
-    [[0, 1], [2, 3], [4, 5], [6, 7], [0, 2], [1, 3], [4, 6], [5, 7], [0, 4], [1, 5], [2, 6], [3, 7]].forEach((e) =>
-      line(v[e[0]], v[e[1]], ci, g, a)
-    );
-  }
-
-  /* Transformer stack: layers are horizontal sheets (token × hidden dim),
-     input tokens at the bottom, output distribution on top. */
-
-  const TL = compact ? 5 : 6;
-  const TT = compact ? 8 : 12;
-  const TD = compact ? 6 : 8;
-  const SX = 34;
-  const SZ = 28;
-  const SY = 72;
-  const Y0 = -60;
-  const xOf = (t) => (t - (TT - 1) / 2) * SX;
-  const zOf = (d) => (d - (TD - 1) / 2) * SZ;
-  const yOf = (l) => Y0 + l * SY;
-  const wOf = (l) => l / (TL - 1);
-  const halfX = ((TT - 1) / 2) * SX + 22;
-  const halfZ = ((TD - 1) / 2) * SZ + 18;
-  const yTop = yOf(TL - 1);
-  const yIn = Y0 - 60;
-  const target = Math.floor(TT * 0.3); // the token the retrieved fact lands on
-
-  for (let l = 0; l < TL; l += 1) {
-    const y = yOf(l);
-    const w = wOf(l);
-    for (let t = 0; t < TT; t += 1) {
-      for (let d = 0; d < TD; d += 1) {
-        const forget = l > 0 && l < TL - 1 && rand() < 0.12;
-        point([xOf(t), y, zOf(d)], C.NEURON, forget ? G.FORGET : G.NEURON, 0.8, 4.4, w);
-        if (l < TL - 1) {
-          for (let k = 0; k < 2; k += 1) {
-            const d2 = clamp(d + Math.round(gauss() * 2.4), 0, TD - 1);
-            line([xOf(t), y, zOf(d)], [xOf(t), yOf(l + 1), zOf(d2)], C.NEURON, G.NEURON, 0.16, w, wOf(l + 1));
-          }
-        }
-      }
-    }
-    // Layer plate.
-    const c = [[-halfX, -halfZ], [halfX, -halfZ], [halfX, halfZ], [-halfX, halfZ]];
-    for (let k = 0; k < 4; k += 1) {
-      const a = c[k];
-      const b = c[(k + 1) % 4];
-      line([a[0], y, a[1]], [b[0], y, b[1]], C.RAIL, G.NEURON, 0.3, w);
-    }
-    // Causal attention arcs along the back edge.
-    const arcs = Math.round(TT * 1.3);
-    for (let k = 0; k < arcs; k += 1) {
-      const i = 1 + Math.floor(rand() * (TT - 1));
-      const j = Math.floor(rand() * i);
-      const weight = rand() * rand();
-      const h = 14 + (i - j) * 9;
-      let prev = null;
-      for (let s = 0; s <= 10; s += 1) {
-        const f = s / 10;
-        const p = [lerp(xOf(j), xOf(i), f), y + Math.sin(Math.PI * f) * h, -halfZ];
-        if (prev) line(prev, p, C.ATTN, G.ATTN, 0.1 + 0.55 * weight, w);
-        prev = p;
-      }
-    }
-  }
-
-  // Input tokens and residual rails up the front edge.
-  for (let t = 0; t < TT; t += 1) {
-    const hit = t === target ? 1 : 0;
-    point([xOf(t), yIn, halfZ], C.RAIL, G.NEURON, 0.85, 6, -0.25, hit);
-    let prev = [xOf(t), yIn, halfZ];
-    let pw = -0.25;
-    for (let l = 0; l < TL; l += 1) {
-      const p = [xOf(t), yOf(l), halfZ];
-      line(prev, p, C.RAIL, G.NEURON, 0.42, pw, wOf(l), hit);
-      prev = p;
-      pw = wOf(l);
-    }
-  }
-
-  // Output distribution: bars whose heights the shader animates; one token
-  // wins after each forward pass.
-  const bars = compact ? 10 : 16;
-  const yOut = yTop + 46;
-  const winner = Math.floor(bars * 0.62);
-  line([-halfX, yOut, 0], [halfX, yOut, 0], C.OUT, G.OUT, 0.3, 0);
-  for (let i = 0; i < bars; i += 1) {
-    const x = lerp(-halfX + 8, halfX - 8, i / (bars - 1));
-    const rate = 0.4 + rand() * 0.8;
-    const off = (i === winner ? -1 : 1) * (0.5 + rand() * 6);
-    line([x, yOut, 0], [x, yOut, 0], C.OUT, G.OUT, 0.7, 0, 1, rate, off);
-    point([x, yOut, 0], C.OUT, G.OUT, 0.8, 3.2, 1, rate, off);
-  }
-
-  // Mixture-of-experts router: small, medium, large experts. Most traffic
-  // goes to the small one.
-  const yM = yOf(Math.floor(TL / 2));
-  const router = [halfX + 95, yM, 0];
-  point(router, C.MOE, G.MOE, 0.95, 7);
-  for (let d = 0; d < TD; d += 2) line([halfX, yM, zOf(d)], router, C.MOE, G.MOE, 0.22);
-  const experts = [
-    { s: 16, y: yM + 82, rate: 0.62, streams: 3 },
-    { s: 26, y: yM, rate: 0.34, streams: 2 },
-    { s: 40, y: yM - 96, rate: 0.17, streams: 1 },
-  ];
-  const expertX = halfX + 250;
-  experts.forEach((e) => {
-    box([expertX + e.s, e.y, 0], e.s, C.MOE, G.MOE, 0.32);
-    const face = [expertX, e.y, 0];
-    const pts = [];
-    for (let s = 0; s <= 15; s += 1) {
-      pts.push(bezier(router, [router[0] + 60, router[1], 0], [face[0] - 70, face[1], 0], face, s / 15));
-    }
-    for (let k = 0; k < e.streams; k += 1) path(pts, C.MOE, G.MOE, 0.1, 4.2, e.rate, k / e.streams, k ? 0 : 0.22);
-  });
-
-  // Retrieval memory: a panel of documents left of the stack. One is
-  // retrieved each cycle and travels into the context row.
-  const memRows = compact ? 4 : 5;
-  const memCols = compact ? 4 : 6;
-  const memX = -halfX - 250;
-  const memZ = halfZ;
-  let picked = null;
-  for (let r = 0; r < memRows; r += 1) {
-    for (let c = 0; c < memCols; c += 1) {
-      const cy = Y0 - 40 + r * 46;
-      const cx = memX + (c - (memCols - 1) / 2) * 40;
-      const hit = r === 1 && c === memCols - 1 ? 1 : 0;
-      if (hit) picked = [cx, cy, memZ];
-      const sx = 15;
-      const sy = 18;
-      const k = [[-sx, -sy], [sx, -sy], [sx, sy], [-sx, sy]];
-      for (let i = 0; i < 4; i += 1) {
-        const a = k[i];
-        const b = k[(i + 1) % 4];
-        line([cx + a[0], cy + a[1], memZ], [cx + b[0], cy + b[1], memZ], C.MEMORY, G.MEMORY, 0.45, -1, -1, hit);
-      }
-      for (let i = 0; i < 3; i += 1) {
-        const ly = cy + 9 - i * 8;
-        line([cx - 9, ly, memZ], [cx + 9 - (i === 2 ? 7 : 0), ly, memZ], C.MEMORY, G.MEMORY, 0.28, -1, -1, hit);
-      }
-    }
-  }
-  const landing = [xOf(target), yIn, halfZ];
-  const beam = [];
-  for (let s = 0; s <= 43; s += 1) {
-    beam.push(
-      bezier(picked, [picked[0] + 60, picked[1] + 150, picked[2] + 40], [landing[0] - 80, landing[1] + 70, landing[2] + 60], landing, s / 43)
-    );
-  }
-  path(beam, C.BEAM, G.BEAM, 0.1, 4, 0, 0, 0.18);
-
-  // Loss landscape off to the side and below, with three descent paths
-  // (one per objective) and an unlearning path climbing back out of a basin.
-  const LX = 780;
-  const LZ = 140;
-  const LY = -380;
-  const LS = 300;
-  const LH = 90;
-  const GN = compact ? 24 : 36;
-
-  function gb(u, v, a, b, s) {
-    return Math.exp(-((u - a) * (u - a) + (v - b) * (v - b)) / (2 * s * s));
-  }
-
-  function loss(u, v) {
-    return (
-      0.45 * (u * u + v * v) -
-      0.95 * gb(u, v, -0.42, -0.3, 0.2) -
-      0.8 * gb(u, v, 0.48, -0.22, 0.17) -
-      0.85 * gb(u, v, 0.05, 0.52, 0.19) +
-      0.12 * Math.sin(3.1 * u + 0.4) * Math.cos(2.7 * v - 0.3)
-    );
-  }
-
-  const ground = (u, v, lift) => [LX + u * LS, LY + LH * loss(u, v) + (lift || 0), LZ + v * LS];
-
-  function slope(u, v) {
-    const e = 1e-3;
-    return [(loss(u + e, v) - loss(u - e, v)) / (2 * e), (loss(u, v + e) - loss(u, v - e)) / (2 * e)];
-  }
-
-  const grid = [];
-  for (let i = 0; i < GN; i += 1) {
-    grid.push([]);
-    for (let j = 0; j < GN; j += 1) {
-      const u = -1 + (2 * i) / (GN - 1);
-      const v = -1 + (2 * j) / (GN - 1);
-      const h = loss(u, v);
-      const edge = 1 - smooth(0.72, 1, Math.max(Math.abs(u), Math.abs(v)));
-      grid[i].push({ p: ground(u, v), a: (0.08 + 0.26 * (1 - clamp((h + 0.7) / 1.5, 0, 1))) * edge });
-    }
-  }
-  for (let i = 0; i < GN; i += 1) {
-    for (let j = 0; j < GN; j += 1) {
-      const n = grid[i][j];
-      if (i + 1 < GN) line(n.p, grid[i + 1][j].p, C.LAND, G.LAND, Math.min(n.a, grid[i + 1][j].a));
-      if (j + 1 < GN) line(n.p, grid[i][j + 1].p, C.LAND, G.LAND, Math.min(n.a, grid[i][j + 1].a));
-    }
   }
 
   // Evenly spaced points along a (u, v) path, lifted off the surface.
@@ -348,91 +210,78 @@
     return out;
   }
 
-  // Momentum gradient descent from three starts lands in three basins.
-  const minima = [];
-  const trailN = compact ? 50 : 90;
-  [[-0.85, -0.8], [0.92, -0.65], [-0.35, 0.95]].forEach((start, i) => {
-    let u = start[0];
-    let v = start[1];
-    let mu = 0;
-    let mv = 0;
-    const uv = [[u, v]];
-    for (let k = 0; k < 800; k += 1) {
-      const s = slope(u, v);
-      mu = 0.86 * mu - 0.02 * s[0];
-      mv = 0.86 * mv - 0.02 * s[1];
-      u += mu;
-      v += mv;
-      uv.push([u, v]);
-      if (k > 20 && Math.hypot(mu, mv) < 2e-4) break;
-    }
-    minima.push([u, v]);
-    path(resample(uv, trailN, 8), C.ACC + i, G.DESCENT, 0.8, 5.5, 1 / 7, i * 0.31, 0.3);
+  function ring(u, v, r, ci, g, a) {
     let prev = null;
-    for (let k = 0; k <= 12; k += 1) {
-      const a = (k / 12) * TAU;
-      const p = ground(u + Math.cos(a) * 0.03, v + Math.sin(a) * 0.03, 3);
-      if (prev) line(prev, p, C.ACC + i, G.DESCENT, 0.6);
+    for (let k = 0; k <= 48; k += 1) {
+      const t = (k / 48) * TAU;
+      const p = ground(u + Math.cos(t) * r, v + Math.sin(t) * r, 4);
+      if (prev) line(prev, p, ci, g, a);
       prev = p;
     }
+  }
+
+  // A route is a dashed line; the optimiser travelling it is one point whose
+  // position is recomputed every frame, with the route lighting up behind it.
+  const LIFT = 5;
+  const runners = [];
+  function route(uv, n, ci, g, rate, off) {
+    const pts = resample(uv, n, LIFT);
+    for (let k = 1; k < n; k += 1) {
+      line(pts[k - 1], pts[k], ci, g, k % 2 ? 0.6 : 0, (k - 1) / (n - 1), k / (n - 1), rate, off);
+    }
+    runners.push({ pts, rate, off, i: P.length / STRIDE });
+    point(pts[0], ci, g, 0, 6.5, -2, rate, off);
+  }
+
+  // Gradient flow from three starts: each route runs straight down the
+  // slope, crossing every contour at a right angle, into its own basin.
+  const minima = [];
+  const routeN = compact ? 60 : 96;
+  [[-1.02, -0.62], [1.1, -0.62], [-0.5, 1.12]].forEach((start, i) => {
+    let u = start[0];
+    let v = start[1];
+    const uv = [[u, v]];
+    for (let k = 0; k < 6000; k += 1) {
+      const s = slope(u, v);
+      const m = Math.hypot(s[0], s[1]);
+      if (m < 0.06) break;
+      u -= (0.003 * s[0]) / Math.max(m, 0.3);
+      v -= (0.003 * s[1]) / Math.max(m, 0.3);
+      uv.push([u, v]);
+    }
+    minima.push([u, v]);
+    route(uv, routeN, C.ROUTE, G.DESCENT, 0.085, i * 0.37);
+    ring(start[0], start[1], 0.012, C.ROUTE, G.DESCENT, 0.5);
+    point(ground(u, v, 4), C.ROUTE, G.DESCENT, 0.9, 3.6);
   });
+
   // Unlearning: gradient ascent back out of the first basin.
   (function () {
     let u = minima[0][0];
     let v = minima[0][1];
     const uv = [[u, v]];
-    for (let k = 0; k < 90; k += 1) {
+    for (let k = 0; k < 110; k += 1) {
       const s = slope(u, v);
       const m = Math.hypot(s[0], s[1]) || 1;
-      u += (s[0] / m) * 0.006 + 0.0015;
-      v += (s[1] / m) * 0.006;
+      u += (s[0] / m) * 0.006 + 0.0022;
+      v += (s[1] / m) * 0.006 + 0.0012;
       uv.push([u, v]);
     }
-    path(resample(uv, Math.round(trailN * 0.6), 8), C.ASCENT, G.ASCENT, 0.8, 5.5, 1 / 5, 0.5, 0.3);
+    route(uv, Math.round(routeN * 0.6), C.CLIMB, G.ASCENT, 0.07, 0.5);
+    ring(u, v, 0.012, C.CLIMB, G.ASCENT, 0.6);
   })();
 
-  // Accelerator die under the stack: a systolic grid with data pulsing
-  // along rows and columns.
-  const CY = -215;
-  const CN = compact ? 8 : 12;
-  const CW = 300;
-  const chipAt = (i, j) => [-CW / 2 + (i * CW) / (CN - 1), CY, -CW / 2 + (j * CW) / (CN - 1)];
-  for (let i = 0; i < CN; i += 1) {
-    for (let j = 0; j < CN; j += 1) {
-      point(chipAt(i, j), C.CHIP, G.CHIP, 0.5, 3);
-      if (i + 1 < CN) line(chipAt(i, j), chipAt(i + 1, j), C.CHIP, G.CHIP, 0.22, i / (CN - 1), (i + 1) / (CN - 1), 0.32, j * 0.137);
-      if (j + 1 < CN) line(chipAt(i, j), chipAt(i, j + 1), C.CHIP, G.CHIP, 0.22, j / (CN - 1), (j + 1) / (CN - 1), 0.27, i * 0.173 + 0.5);
-    }
-  }
-  (function () {
-    const e = CW / 2 + 22;
-    const c = [[-e, -e], [e, -e], [e, e], [-e, e]];
-    for (let k = 0; k < 4; k += 1) {
-      const a = c[k];
-      const b = c[(k + 1) % 4];
-      line([a[0], CY, a[1]], [b[0], CY, b[1]], C.CHIP, G.CHIP, 0.4);
-      const nx = b[1] - a[1];
-      const nz = a[0] - b[0];
-      const m = Math.hypot(nx, nz);
-      for (let s = 1; s < 10; s += 1) {
-        const x = lerp(a[0], b[0], s / 10);
-        const z = lerp(a[1], b[1], s / 10);
-        line([x, CY, z], [x + (nx / m) * 14, CY, z + (nz / m) * 14], C.CHIP, G.CHIP, 0.3);
-      }
-    }
-  })();
-
-  // Embedding cloud: clusters spread around everything, joined into a
-  // 2-degenerate k-NN graph (each point links to at most two older points),
-  // so greedy colouring always works and, with four colours, any proper
-  // colouring can reach any other one vertex at a time (k >= degeneracy + 2).
-  // The Graph Theory tag shows that off.
+  // Constellation: clusters hung above the chart, joined into a 2-degenerate
+  // k-NN graph (each point links to at most two older points), so greedy
+  // colouring always works and, with four colours, any proper colouring can
+  // reach any other one vertex at a time (k >= degeneracy + 2). The Graph
+  // Theory tag shows that off.
   const cloud = [];
   const cloudAdj = [];
   const cloudColor = [];
   (function () {
-    const K = compact ? 6 : 10;
-    const per = compact ? 22 : 34;
+    const K = compact ? 5 : 7;
+    const per = compact ? 7 : 9;
     const pos = [];
     const back = [];
     const hubs = [];
@@ -441,17 +290,16 @@
       back[a] += 1;
       cloudAdj[a].push(b);
       cloudAdj[b].push(a);
-      line(pos[a], pos[b], C.EDGE, G.CLOUD_EDGE, 0.16);
+      line(pos[a], pos[b], C.EDGE, G.CLOUD_EDGE, 0.3);
     }
     for (let k = 0; k < K; k += 1) {
-      const u = rand() * TAU;
-      const v = Math.acos(2 * rand() - 1);
-      const r = 900 + rand() * 500;
-      const c = [Math.sin(v) * Math.cos(u) * r, Math.cos(v) * r * 0.5 + 40, Math.sin(v) * Math.sin(u) * r];
+      const u = ((k + rand() * 0.7) / K) * TAU;
+      const r = 500 + rand() * 1000;
+      const c = [Math.cos(u) * r, 170 + rand() * 260, Math.sin(u) * r];
       const start = pos.length;
       for (let n = 0; n < per; n += 1) {
         const i = pos.length;
-        pos.push(n === 0 ? c : [c[0] + gauss() * 70, c[1] + gauss() * 55, c[2] + gauss() * 70]);
+        pos.push(n === 0 ? c : [c[0] + gauss() * 260, c[1] + gauss() * 90, c[2] + gauss() * 260]);
         back.push(0);
         cloudAdj.push([]);
         if (n === 0) {
@@ -469,7 +317,7 @@
           for (let j = start; j < i; j += 1) near.push([dist2(pos[i], pos[j]), j]);
           near.sort((a, b) => a[0] - b[0]);
           link(i, near[0][1]);
-          if (near[1] && rand() < 0.45) link(i, near[1][1]);
+          if (near[1] && rand() < 0.4) link(i, near[1][1]);
         }
       }
     }
@@ -479,7 +327,7 @@
       const free = [0, 1, 2, 3].filter((c) => used.indexOf(c) === -1);
       cloudColor.push(free[Math.floor(rand() * free.length)]);
       cloud.push(P.length / STRIDE);
-      point(pos[i], C.CLOUD + cloudColor[i], G.CLOUD, 0.5, 3.2, 0);
+      point(pos[i], C.CLOUD + cloudColor[i], G.CLOUD, 0.85, 3.6, 0);
     }
   })();
 
@@ -487,23 +335,6 @@
   const Lf = new Float32Array(L);
   const nP = Pf.length / STRIDE;
   const nL = Lf.length / STRIDE;
-
-  // Centroid of each group, for camera nudges toward highlighted things.
-  const centre = [];
-  (function () {
-    const sum = [];
-    for (let g = 0; g < GROUPS; g += 1) sum.push([0, 0, 0, 0]);
-    [Pf, Lf].forEach((f) => {
-      for (let i = 0; i < f.length; i += STRIDE) {
-        const s = sum[f[i + 6]];
-        s[0] += f[i];
-        s[1] += f[i + 1];
-        s[2] += f[i + 2];
-        s[3] += 1;
-      }
-    });
-    sum.forEach((s) => centre.push(s[3] ? [s[0] / s[3], s[1] / s[3], s[2] / s[3]] : [0, 0, 0]));
-  })();
 
   function mean(list) {
     const c = [0, 0, 0];
@@ -515,30 +346,31 @@
     return c;
   }
 
+  const basins = mean(minima.map((m) => ground(m[0], m[1])));
+
   /* Viewpoints ---------------------------------------------------------
      t: look-at target, d: distance, yaw/pitch in radians, shift: where the
      target sits horizontally (-1 left margin … 1 right margin, wide screens
-     only), hue: palette rotation in degrees. */
+     only). */
 
   const VIEWS = {
-    // Wide establishing shot: the whole model over its loss landscape.
-    hero: { t: [0, 40, 0], d: 1180, yaw: 0.55, pitch: 0.16, shift: 1, hue: 0 },
-    // Down onto the landscape: three objectives, three descents, and the
-    // unlearning climb.
-    research: { t: centre[G.DESCENT], d: 980, yaw: 1.4, pitch: 0.85, shift: 1.1, hue: 10 },
-    // Retrieval into the context row: in-context knowledge editing.
-    publications: { t: mean([centre[G.MEMORY], landing]), d: 760, yaw: -0.3, pitch: 0.12, shift: -0.6, hue: -12 },
-    // Pan from the router across to its experts.
-    experienceA: { t: [router[0] + 60, yM, 0], d: 600, yaw: 1.05, pitch: 0.1, shift: 1, hue: -4 },
-    experienceB: { t: [expertX + 30, yM - 10, 0], d: 580, yaw: 1.35, pitch: 0.04, shift: 1, hue: -6 },
-    // Orbit the stack and the die it runs on.
-    projectsA: { t: [0, -20, 0], d: 980, yaw: 2.3, pitch: 0.3, shift: 1.05, hue: 6 },
-    projectsB: { t: [0, -20, 0], d: 980, yaw: 3.8, pitch: 0.26, shift: 1.05, hue: 8 },
+    // Low over the chart, looking across the basins to the far rim.
+    hero: { t: [90, -70, 60], d: 1120, yaw: 0.62, pitch: 0.27, shift: 0.45 },
+    // Straight down onto the basins: a contour plot with the descents on it.
+    research: { t: basins, d: 1080, yaw: 1.2, pitch: 1.08, shift: 1.05 },
+    // Across to the western rise.
+    publications: { t: ground(-1.15, 0.75), d: 860, yaw: -0.4, pitch: 0.42, shift: -0.7 },
+    // A slow pan around the eastern hill.
+    experienceA: { t: ground(1.2, 0.9), d: 800, yaw: 0.95, pitch: 0.34, shift: 0.9 },
+    experienceB: { t: ground(1.2, 0.9), d: 780, yaw: 1.4, pitch: 0.3, shift: 0.9 },
+    // Orbit the middle of the chart.
+    projectsA: { t: [0, -90, 0], d: 1180, yaw: 2.3, pitch: 0.36, shift: 0.9 },
+    projectsB: { t: [0, -90, 0], d: 1180, yaw: 3.8, pitch: 0.32, shift: 0.9 },
     // Pull back above everything.
-    contact: { t: [120, -60, 40], d: 1700, yaw: 4.4, pitch: 0.85, shift: 1, hue: 0 },
+    contact: { t: [0, -60, 0], d: 2500, yaw: 4.4, pitch: 1.1, shift: 0.4 },
   };
 
-  const newView = () => ({ t: [0, 0, 0], d: 0, yaw: 0, pitch: 0, shift: 0, hue: 0 });
+  const newView = () => ({ t: [0, 0, 0], d: 0, yaw: 0, pitch: 0, shift: 0 });
 
   function copyView(src, out) {
     out.t[0] = src.t[0];
@@ -548,7 +380,6 @@
     out.yaw = src.yaw;
     out.pitch = src.pitch;
     out.shift = src.shift;
-    out.hue = src.hue;
     return out;
   }
 
@@ -561,7 +392,6 @@
     out.yaw = lerp(a.yaw, b.yaw, t);
     out.pitch = lerp(a.pitch, b.pitch, t);
     out.shift = lerp(a.shift, b.shift, t);
-    out.hue = lerp(a.hue, b.hue, t);
     return out;
   }
 
@@ -597,7 +427,7 @@
       let sIn = i === 0 ? 0 : b.top - vh * 0.35;
       // Short sections keep their view until their top nears the header.
       let sOut = Math.max(b.top + b.h - vh * 0.65, b.top - vh * 0.05);
-            // The last section orbits until the footer arrives; the pull-back
+      // The last section orbits until the footer arrives; the pull-back
       // takes only the final stretch of scroll.
       if (i === plan.length - 1) sOut = Math.max(sOut, max - vh * 0.12);
       if (sOut < sIn) sIn = sOut = (sIn + sOut) / 2;
@@ -639,34 +469,32 @@
   }
 
   /* Palette ------------------------------------------------------------
-     Dark: additive glow. Light: ink on paper with normal blending. */
+     One ink for the chart, one warm accent for whatever moves on it, and
+     four muted tones for the constellation. pal: route, climb, edge, then
+     the four graph colours. */
 
   const THEMES = {
     dark: {
+      ink: [0.6, 0.73, 0.87],
+      accent: [0.98, 0.74, 0.44],
       pal: [
-        [0.45, 0.72, 0.95], [0.55, 0.8, 1.0], [0.62, 0.6, 1.0], [0.4, 0.9, 0.8], [0.7, 0.85, 1.0],
-        [0.3, 0.5, 0.85], [0.4, 0.85, 1.0], [0.45, 0.95, 0.65], [0.8, 0.62, 1.0], [1.0, 0.5, 0.45],
-        [0.75, 0.78, 1.0], [0.95, 0.85, 0.55], [0.35, 0.8, 0.7], [0.45, 0.55, 0.75],
-        [0.55, 0.75, 0.95], [0.45, 0.85, 0.8], [0.75, 0.65, 0.95], [0.95, 0.75, 0.5],
+        [0.98, 0.74, 0.44], [0.52, 0.85, 0.78], [0.56, 0.64, 0.76],
+        [0.66, 0.8, 0.96], [0.52, 0.85, 0.78], [0.96, 0.8, 0.5], [0.95, 0.63, 0.56],
       ],
-      hot: [0.85, 0.97, 1.0],
-      grad: [1.0, 0.68, 0.3],
-      alpha: 1.45,
-      scrim: 0.2,
-      glow: 1,
+      alpha: 0.42,
+      marks: 1,
+      scrim: 0.3,
     },
     light: {
+      ink: [0.09, 0.23, 0.41],
+      accent: [0.76, 0.27, 0.14],
       pal: [
-        [0.08, 0.27, 0.5], [0.08, 0.3, 0.55], [0.3, 0.25, 0.6], [0.05, 0.42, 0.4], [0.1, 0.3, 0.55],
-        [0.2, 0.32, 0.5], [0.0, 0.42, 0.7], [0.05, 0.5, 0.32], [0.4, 0.25, 0.65], [0.75, 0.22, 0.15],
-        [0.25, 0.28, 0.55], [0.75, 0.45, 0.0], [0.05, 0.4, 0.35], [0.35, 0.42, 0.55],
-        [0.1, 0.35, 0.6], [0.05, 0.45, 0.42], [0.38, 0.28, 0.62], [0.7, 0.42, 0.1],
+        [0.76, 0.27, 0.14], [0.08, 0.45, 0.42], [0.3, 0.38, 0.5],
+        [0.12, 0.3, 0.52], [0.08, 0.45, 0.42], [0.74, 0.52, 0.14], [0.72, 0.32, 0.26],
       ],
-      hot: [0.0, 0.5, 0.9],
-      grad: [0.85, 0.4, 0.0],
-      alpha: 1.15,
-      scrim: 0.26,
-      glow: 0,
+      alpha: 0.4,
+      marks: 1,
+      scrim: 0.32,
     },
   };
   let theme = THEMES.light;
@@ -687,134 +515,178 @@
 
   /* Shaders ------------------------------------------------------------ */
 
-  const VS = [
+  // The slow swell that makes the surface, and everything resting on it,
+  // breathe.
+  const GLSL_SWELL = [
+    "float swell(vec2 p, float t) {",
+    "  return 9.0 * sin(0.0021 * p.x + 0.0013 * p.y + 0.11 * t)",
+    "       + 7.0 * sin(-0.0012 * p.x + 0.0026 * p.y - 0.083 * t + 1.7)",
+    "       + 5.0 * sin(0.0034 * p.x - 0.0031 * p.y + 0.06 * t + 4.1);",
+    "}",
+  ].join("\n");
+
+  // Shared by every vertex shader: the camera.
+  const VS_COMMON = [
     "precision highp float;",
-    "attribute vec3 a_pos; attribute float a_ci; attribute vec4 a_p; attribute vec3 a_q;",
+    "invariant gl_Position;",
     "uniform vec3 u_eye; uniform vec3 u_r; uniform vec3 u_u; uniform vec3 u_f;",
-    "uniform vec2 u_res; uniform vec2 u_center; uniform vec2 u_ptr;",
-    "uniform float u_focal; uniform float u_d; uniform float u_time;",
-    "uniform float u_fwd; uniform float u_bwd; uniform float u_beam; uniform float u_arrive; uniform float u_sharp;",
-    "uniform float u_ptrS; uniform float u_focusOn; uniform float u_fade; uniform float u_scrimMin; uniform float u_col;",
-    "uniform float u_dpr; uniform float u_alpha; uniform float u_hue;",
+    "uniform vec2 u_res; uniform float u_cx; uniform float u_focal; uniform float u_d; uniform float u_time;",
+    "uniform vec2 u_off;",
+    GLSL_SWELL,
+    "vec4 project(vec3 pos) {",
+    "  vec3 d = pos - u_eye;",
+    "  float z = dot(d, u_f);",
+    "  const float n = 30.0; const float f = 9000.0;",
+    "  return vec4((u_cx + u_off.x) * z + dot(d, u_r) * u_focal * 2.0 / u_res.x, u_off.y * z + dot(d, u_u) * u_focal * 2.0 / u_res.y,",
+    "              z * (f + n) / (f - n) - 2.0 * f * n / (f - n), z);",
+    "}",
+    "float fog(float z) {",
+    "  float zr = z / u_d;",
+    "  return smoothstep(0.03, 0.22, zr) * (1.0 - smoothstep(1.05, 3.1, zr));",
+    "}",
+  ].join("\n");
+
+  const VS_TERRAIN = [
+    VS_COMMON,
+    "attribute vec3 a_t;",
+    "uniform vec4 u_spot; uniform float u_radius;",
+    "varying vec2 v_xz; varying float v_fade; varying float v_edge; varying float v_spot;",
+    "void main() {",
+    "  float h = a_t.z + swell(a_t.xy, u_time);",
+    "  gl_Position = project(vec3(a_t.x, h, a_t.y));",
+    "  v_edge = 1.0 - smoothstep(0.55, 0.97, length(a_t.xy) / u_radius);",
+    "  v_fade = fog(gl_Position.w) * v_edge;",
+    "  v_xz = a_t.xy;",
+    "  v_spot = u_spot.w * (1.0 - smoothstep(0.3, 1.0, length(a_t.xy - u_spot.xy) / u_spot.z));",
+    "}",
+  ].join("\n");
+
+  const FS_HEAD = [
+    "#extension GL_OES_standard_derivatives : enable",
+    "#ifdef GL_FRAGMENT_PRECISION_HIGH",
+    "precision highp float;",
+    "#else",
+    "precision mediump float;",
+    "#endif",
+  ].join("\n");
+
+  // Depth only: the surface hides whatever lies behind its ridges.
+  const FS_DEPTH = [
+    FS_HEAD,
+    "varying float v_edge;",
+    "void main() { if (v_edge < 0.02) discard; gl_FragColor = vec4(0.0); }",
+  ].join("\n");
+
+  // Contour lines from the height under each pixel. Line width is held constant
+  // in pixels; where levels crowd together the fine lines fade out and only
+  // every fifth remains, the way a map generalises at small scale.
+  const FS_CONTOUR = [
+    FS_HEAD,
+    "varying vec2 v_xz; varying float v_fade; varying float v_edge; varying float v_spot;",
+    "uniform float c_time; uniform float c_scale; uniform float c_relief;",
+    GLSL_SWELL,
+    GLSL_LOSS,
+    "uniform float c_step; uniform float c_lw; uniform float c_scrim; uniform float c_col; uniform float c_dpr;",
+    "uniform float c_focus; uniform float c_alpha; uniform float c_fade;",
+    "uniform vec3 c_ink; uniform vec3 c_accent; uniform vec2 c_view; uniform vec3 c_ptr;",
+    "void main() {",
+    "  float c = (c_relief * loss(v_xz / c_scale) + swell(v_xz, c_time)) / c_step;",
+    "  float w = fwidth(c) + 1e-5;",
+    "  float d1 = abs(fract(c - 0.5) - 0.5) / w;",
+    "  float fine = (1.0 - smoothstep(c_lw * 0.5 - 0.3, c_lw * 0.5 + 0.7, d1)) * (1.0 - smoothstep(0.16, 0.42, w));",
+    "  float d5 = abs(fract(c / 5.0 - 0.5) - 0.5) * 5.0 / w;",
+    "  float bold = (1.0 - smoothstep(c_lw * 0.8 - 0.3, c_lw * 0.8 + 0.7, d5)) * (1.0 - smoothstep(0.8, 2.1, w));",
+    "  float a = max(fine * 0.5, bold);",
+    "  vec2 px = gl_FragCoord.xy / c_dpr;",
+    // Scrim: everything dims behind the text column.
+    "  float sc = mix(c_scrim, 1.0, smoothstep(c_col - 40.0, c_col + 90.0, abs(px.x - c_view.x * 0.5)));",
+    "  float prox = max(0.0, 1.0 - distance(px, c_ptr.xy) / 220.0);",
+    "  a *= v_fade * sc * c_alpha * c_fade;",
+    "  a *= 1.0 + 0.9 * prox * prox * c_ptr.z;",
+    "  a *= 1.0 + c_focus * (1.5 * v_spot - 0.4 * (1.0 - v_spot));",
+    "  a = clamp(a, 0.0, 1.0);",
+    "  vec3 col = mix(c_ink, c_accent, 0.7 * v_spot * c_focus);",
+    "  gl_FragColor = vec4(col * a, a);",
+    "}",
+  ].join("\n");
+
+  const VS_MARKS = [
+    VS_COMMON,
+    "attribute vec3 a_pos; attribute float a_ci; attribute vec4 a_p; attribute vec3 a_q;",
+    "uniform float u_scrimMin; uniform float u_col; uniform float u_dpr; uniform float u_alpha;",
+    "uniform float u_focusOn; uniform float u_fade;",
     "uniform float u_focus[" + GROUPS + "];",
     "uniform vec3 u_pal[" + COLORS + "];",
-    "uniform vec3 u_hot; uniform vec3 u_grad; uniform float u_size;",
-    "varying vec4 v_col;",
-    "bool is(float g, float v) { return abs(g - v) < 0.5; }",
-    "vec3 hueShift(vec3 c, float a) {",
-    "  vec3 k = vec3(0.57735); float ca = cos(a);",
-    "  return c * ca + cross(k, c) * sin(a) + k * dot(k, c) * (1.0 - ca);",
-    "}",
+    "varying vec4 v_col; varying float v_halo;",
     "void main() {",
     "  vec3 pos = a_pos;",
-    "  float w = a_p.x; float ph = a_p.y; float g = a_p.z;",
-    "  float rate = a_q.x; float off = a_q.y; float t = u_time;",
+    "  float w = a_p.x; float ph = a_p.y; float g = a_p.z; float a = a_p.w;",
+    "  float t = u_time;",
     "  vec3 col = u_pal[0];",
     "  for (int k = 0; k < " + COLORS + "; k++) { if (float(k) == a_ci) col = u_pal[k]; }",
-    "  float act = 0.72 + 0.28 * sin(t * (0.6 + fract(ph * 7.31) * 1.7) + ph * 6.2832);",
-    "  float boost = 0.0; float grow = 0.0;",
-    // Transformer: forward pass up (cool), backward pass down (warm).
-    "  if (g < 2.5) {",
-    "    float fw = exp(-pow((w - u_fwd) * 5.0, 2.0));",
-    "    float bw = exp(-pow((w - u_bwd) * 5.0, 2.0));",
-    "    col = mix(col, u_hot, fw * 0.8); col = mix(col, u_grad, bw * 0.85);",
-    "    boost += fw * 3.0 + bw * 2.6; grow += fw * 1.0 + bw * 0.9;",
-    "    if (rate > 0.5) { boost += u_arrive * 3.0; col = mix(col, u_hot, u_arrive * 0.6); }",
-    "    if (is(g, 1.0)) { float c = 0.5 + 0.5 * cos(t * 0.35 + ph * 6.2832); act *= 1.0 - 0.92 * c * c * c; }",
-    // Output distribution sharpens onto one token after a forward pass.
-    "  } else if (is(g, 4.0)) {",
-    "    float h = pow(0.5 + 0.5 * sin(t * rate + abs(off)), 3.0);",
-    "    h = mix(0.06 + 0.55 * h, off < 0.0 ? 1.0 : 0.06, u_sharp);",
-    "    pos.y += w * (6.0 + 90.0 * h);",
-    "    boost += off < 0.0 ? u_sharp * 1.5 : 0.0;",
-    // Optimiser paths: a comet with a fading trail.
-    "  } else if (is(g, 6.0) || is(g, 7.0)) {",
+    "  float grow = 0.0;",
+    "  v_halo = 0.0;",
+    "  if (g < 1.5) {",
+    // Routes rest on the surface. Behind the optimiser the dashes fill in
+    // and fade; it eases into the basin and the route goes quiet again.
+    "    pos.y += swell(pos.xz, t);",
     "    if (w >= 0.0) {",
-    "      float dd = fract(t * rate + off) - w;",
-    "      float trail = dd >= 0.0 ? exp(-dd * 4.0) : 0.0;",
-    "      float tip = exp(-pow(dd * 40.0, 2.0));",
-    "      act = 0.15 + 0.85 * trail; boost += tip * 4.0; grow += tip * 1.8;",
+    "      float life = fract(t * a_q.x + a_q.y);",
+    "      float head = 1.0 - (1.0 - life) * (1.0 - life);",
+    "      float vis = smoothstep(0.0, 0.06, life) * (1.0 - smoothstep(0.82, 1.0, life));",
+    "      float dd = head - w;",
+    "      a = a * 0.62 + (dd >= 0.0 ? exp(-dd * 4.5) : 0.0) * vis * 0.95;",
+    "    } else if (w < -1.5) {",
+    "      v_halo = 1.0;",
     "    }",
-    // Router traffic and systolic data flow: pulses along w.
-    "  } else if (is(g, 3.0) || is(g, 10.0)) {",
-    "    if (w >= 0.0) {",
-    "      float p = exp(-pow((w - fract(t * rate + off)) * 12.0, 2.0));",
-    "      boost += p * (is(g, 3.0) ? 8.0 : 5.0); grow += p * 1.4; col = mix(col, u_hot, p * 0.5);",
-    "    }",
-    // The retrieved document glows as it leaves; the beam carries it in.
-    "  } else if (is(g, 8.0)) {",
-    "    if (rate > 0.5 && u_beam > -1.0) boost += (1.0 - smoothstep(0.0, 0.4, u_beam)) * 4.0;",
-    "  } else if (is(g, 9.0)) {",
-    "    if (w >= 0.0 && u_beam > -1.0) {",
-    "      float dd = u_beam - w;",
-    "      float p = dd >= 0.0 ? exp(-dd * 7.0) : exp(-pow(dd * 30.0, 2.0));",
-    "      boost += p * 6.0; grow += p * 1.3;",
-    "    }",
-    // Embedding points flash when recoloured.
-    "  } else if (is(g, 11.0)) {",
-    "    boost += w * 3.0; grow += w * 1.5;",
+    "  } else if (g < 2.5) {",
+    // Constellation points breathe a little, and flash when recoloured.
+    "    a *= 0.78 + 0.22 * sin(t * (0.35 + fract(ph * 7.31) * 0.6) + ph * 6.2832);",
+    "    a += w * 1.2; grow += w * 1.3;",
     "  }",
     "  float f = 0.0;",
     "  for (int k = 0; k < " + GROUPS + "; k++) { if (float(k) == floor(g + 0.5)) f = u_focus[k]; }",
-    "  float lit = f * u_focusOn;",
-    "  float fm = 1.0 + 1.4 * lit - 0.55 * u_focusOn * (1.0 - f);",
-    "  vec3 d = pos - u_eye;",
-    "  float z = dot(d, u_f);",
-    "  float zc = max(z, 10.0);",
-    "  vec2 s = vec2(dot(d, u_r), dot(d, u_u)) * (u_focal / zc);",
-    "  vec2 px = u_center + vec2(s.x, -s.y);",
-    "  float prox = 0.0;",
-    "  if (u_ptrS > 0.01) {",
-    "    vec2 o = px - u_ptr; float dl = length(o);",
-    "    if (dl < 160.0) {",
-    "      prox = 1.0 - dl / 160.0;",
-    "      if (dl > 0.5) px += o / dl * prox * prox * 20.0 * u_ptrS;",
-    "      prox *= u_ptrS;",
-    "    }",
-    "  }",
-    "  float zr = z / u_d;",
-    "  float fog = smoothstep(0.04, 0.3, zr) * (1.0 - 0.85 * smoothstep(1.0, 2.6, zr));",
-    // Scrim: everything dims behind the text column.
-    "  float sc = mix(u_scrimMin, 1.0, smoothstep(u_col - 30.0, u_col + 170.0, abs(px.x - u_res.x * 0.5)));",
-    "  float a = a_p.w * act * (1.0 + boost) * fog * fm * (1.0 + 1.2 * prox) * u_alpha;",
-    "  a = min(a * sc, mix(0.3, 1.0, (sc - u_scrimMin) / (1.0 - u_scrimMin))) * u_fade;",
-    "  v_col = vec4(clamp(hueShift(col, u_hue), 0.0, 1.0), clamp(a, 0.0, 1.0));",
-    "  vec2 clip = px / u_res * 2.0 - 1.0;",
-    "  gl_Position = vec4(clip.x, -clip.y, 0.0, 1.0);",
+    "  float fm = 1.0 + u_focusOn * (1.3 * f - 0.5 * (1.0 - f));",
+    "  gl_Position = project(pos);",
+    "  float z = gl_Position.w;",
+    "  float px = (gl_Position.x / max(z, 1.0) * 0.5 + 0.5) * u_res.x;",
+    "  float sc = mix(u_scrimMin, 1.0, smoothstep(u_col - 40.0, u_col + 90.0, abs(px - u_res.x * 0.5)));",
+    "  a *= fog(z) * fm * sc * u_alpha * u_fade;",
+    "  v_col = vec4(col, clamp(a, 0.0, 1.0));",
     "#ifdef POINTS",
-    "  gl_PointSize = clamp(a_q.z * u_focal / zc * u_size, 1.5, 22.0) * (1.0 + grow) * (1.0 + 0.35 * lit) * u_dpr;",
+    "  float size = clamp(a_q.z * u_focal / max(z, 30.0), 2.2, 5.0) * (1.0 + grow) * (1.0 + 0.3 * f * u_focusOn);",
+    "  gl_PointSize = size * (1.0 + 2.4 * v_halo) * u_dpr;",
     "#endif",
     "}",
   ].join("\n");
 
+  // A crisp dot; the travelling optimisers get a soft halo around theirs.
   const FS_POINTS = [
     "precision mediump float;",
-    "varying vec4 v_col; uniform float u_glow;",
+    "varying vec4 v_col; varying float v_halo;",
     "void main() {",
     "  float r = length(gl_PointCoord - 0.5) * 2.0;",
     "  if (r > 1.0) discard;",
-    "  float disc = 1.0 - smoothstep(0.5, 1.0, r);",
-    "  float glow = (1.0 - smoothstep(0.0, 0.42, r)) * 0.85 + pow(1.0 - r, 2.5) * 0.6;",
-    "  float a = v_col.a * mix(disc, glow, u_glow);",
+    "  float disc = 1.0 - smoothstep(0.7, 1.0, r);",
+    "  float core = 1.0 - smoothstep(0.2, 0.3, r);",
+    "  float halo = core + (1.0 - r) * (1.0 - r) * 0.34;",
+    "  float a = v_col.a * mix(disc, min(halo, 1.0), v_halo);",
     "  gl_FragColor = vec4(v_col.rgb * a, a);",
     "}",
   ].join("\n");
 
   const FS_LINES = [
     "precision mediump float;",
-    "varying vec4 v_col; uniform float u_glow;",
+    "varying vec4 v_col; varying float v_halo;",
     "void main() { gl_FragColor = vec4(v_col.rgb * v_col.a, v_col.a); }",
   ].join("\n");
 
-  const UNIFORMS = [
-    "u_eye", "u_r", "u_u", "u_f", "u_res", "u_center", "u_ptr", "u_focal", "u_d", "u_time",
-    "u_fwd", "u_bwd", "u_beam", "u_arrive", "u_sharp", "u_ptrS", "u_focusOn", "u_fade",
-    "u_scrimMin", "u_col", "u_dpr", "u_alpha", "u_hue", "u_focus[0]", "u_pal[0]", "u_hot",
-    "u_grad", "u_glow", "u_size",
-  ];
-
+  let progDepth = null;
+  let progContour = null;
   let progP = null;
   let progL = null;
+  let bufT = null;
+  let bufTI = null;
   let bufP = null;
   let bufL = null;
 
@@ -826,33 +698,60 @@
     return s;
   }
 
-  function program(points) {
+  function program(vs, fs, attribs) {
     const p = gl.createProgram();
-    gl.attachShader(p, compile(gl.VERTEX_SHADER, (points ? "#define POINTS\n" : "") + VS));
-    gl.attachShader(p, compile(gl.FRAGMENT_SHADER, points ? FS_POINTS : FS_LINES));
-    ["a_pos", "a_ci", "a_p", "a_q"].forEach((n, i) => gl.bindAttribLocation(p, i, n));
+    gl.attachShader(p, compile(gl.VERTEX_SHADER, vs));
+    gl.attachShader(p, compile(gl.FRAGMENT_SHADER, fs));
+    attribs.forEach((n, i) => gl.bindAttribLocation(p, i, n));
     gl.linkProgram(p);
     if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(p));
     const u = {};
-    UNIFORMS.forEach((n) => (u[n.replace("[0]", "")] = gl.getUniformLocation(p, n)));
+    const count = gl.getProgramParameter(p, gl.ACTIVE_UNIFORMS);
+    for (let i = 0; i < count; i += 1) {
+      const name = gl.getActiveUniform(p, i).name;
+      u[name.replace("[0]", "")] = gl.getUniformLocation(p, name);
+    }
     return { p, u };
   }
 
   function setupGL() {
-    progP = program(true);
-    progL = program(false);
+    const marks = ["a_pos", "a_ci", "a_p", "a_q"];
+    progDepth = program(VS_TERRAIN, FS_DEPTH, ["a_t"]);
+    progContour = program(VS_TERRAIN, FS_CONTOUR, ["a_t"]);
+    progP = program("#define POINTS\n" + VS_MARKS, FS_POINTS, marks);
+    progL = program(VS_MARKS, FS_LINES, marks);
+    bufT = gl.createBuffer();
+    gl.bindBuffer(gl.ARRAY_BUFFER, bufT);
+    gl.bufferData(gl.ARRAY_BUFFER, terrainV, gl.STATIC_DRAW);
+    bufTI = gl.createBuffer();
+    gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, bufTI);
+    gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, terrainI, gl.STATIC_DRAW);
     bufP = gl.createBuffer();
     gl.bindBuffer(gl.ARRAY_BUFFER, bufP);
     gl.bufferData(gl.ARRAY_BUFFER, Pf, gl.DYNAMIC_DRAW);
     bufL = gl.createBuffer();
     gl.bindBuffer(gl.ARRAY_BUFFER, bufL);
     gl.bufferData(gl.ARRAY_BUFFER, Lf, gl.STATIC_DRAW);
-    gl.disable(gl.DEPTH_TEST);
+    gl.enable(gl.DEPTH_TEST);
+    gl.depthFunc(gl.LEQUAL);
     gl.enable(gl.BLEND);
+    gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+    // The depth pass sits a hair behind the lines drawn over it.
+    gl.polygonOffset(1.5, 2);
     gl.clearColor(0, 0, 0, 0);
   }
 
-  function bindAttribs(buf) {
+  function bindTerrain() {
+    gl.bindBuffer(gl.ARRAY_BUFFER, bufT);
+    gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, bufTI);
+    gl.enableVertexAttribArray(0);
+    gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 12, 0);
+    gl.disableVertexAttribArray(1);
+    gl.disableVertexAttribArray(2);
+    gl.disableVertexAttribArray(3);
+  }
+
+  function bindMarks(buf) {
     gl.bindBuffer(gl.ARRAY_BUFFER, buf);
     const b = STRIDE * 4;
     gl.enableVertexAttribArray(0);
@@ -886,8 +785,13 @@
   let fadeT = 1;
 
   const ptr = { x: 0, y: 0, tx: 0, ty: 0, s: 0, on: false, moved: 0 };
-  const focus = { groups: new Float32Array(GROUPS), amt: 0, target: 0, c: [0, 0, 0] };
-  const U = { fwd: -9, bwd: -9, beam: -9, arrive: 0, sharp: 0 };
+  const focus = {
+    groups: new Float32Array(GROUPS),
+    spot: new Float32Array([0, 0, 1, 0]),
+    amt: 0,
+    target: 0,
+    c: [0, 0, 0],
+  };
 
   let recolorOrder = null;
   let recolorAt = 0;
@@ -919,7 +823,7 @@
 
   /* Drawing ------------------------------------------------------------ */
 
-  function uniforms(prog, v, fade, moving) {
+  function camera(prog, v, t) {
     const u = prog.u;
     const cp = Math.cos(v.pitch);
     const sp = Math.sin(v.pitch);
@@ -930,58 +834,112 @@
     gl.uniform3f(u.u_r, cy, 0, -sy);
     gl.uniform3f(u.u_u, -sy * sp, cp, -cy * sp);
     gl.uniform2f(u.u_res, W, H);
-    gl.uniform2f(u.u_center, W / 2 + v.shift * shiftMax, H / 2);
-    gl.uniform2f(u.u_ptr, ptr.x, ptr.y);
+    gl.uniform1f(u.u_cx, (v.shift * shiftMax * 2) / W);
     gl.uniform1f(u.u_focal, focal);
     gl.uniform1f(u.u_d, v.d);
-    gl.uniform1f(u.u_time, moving ? time : 9.5);
-    gl.uniform1f(u.u_fwd, moving ? U.fwd : -9);
-    gl.uniform1f(u.u_bwd, moving ? U.bwd : -9);
-    gl.uniform1f(u.u_beam, moving ? U.beam : -9);
-    gl.uniform1f(u.u_arrive, moving ? U.arrive : 0);
-    gl.uniform1f(u.u_sharp, moving ? U.sharp : 0);
-    gl.uniform1f(u.u_ptrS, moving ? ptr.s : 0);
-    gl.uniform1f(u.u_focusOn, focus.amt);
-    gl.uniform1fv(u.u_focus, focus.groups);
-    gl.uniform1f(u.u_fade, fade);
-    gl.uniform1f(u.u_scrimMin, compact ? theme.scrim + 0.12 : theme.scrim);
-    gl.uniform1f(u.u_col, Math.min(W, 760) / 2);
-    gl.uniform1f(u.u_dpr, dpr);
-    gl.uniform1f(u.u_alpha, theme.alpha);
-    gl.uniform1f(u.u_hue, (v.hue * Math.PI) / 180);
-    gl.uniform3fv(u.u_pal, palFlat);
-    gl.uniform3fv(u.u_hot, theme.hot);
-    gl.uniform3fv(u.u_grad, theme.grad);
-    gl.uniform1f(u.u_glow, theme.glow);
-    gl.uniform1f(u.u_size, 1 + 0.7 * theme.glow);
+    gl.uniform1f(u.u_time, t);
+    gl.uniform2f(u.u_off, 0, 0);
   }
 
   function draw(v, fade) {
     const moving = !staticMode;
-    if (theme.glow) gl.blendFunc(gl.ONE, gl.ONE);
-    else gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
-    gl.useProgram(progL.p);
-    uniforms(progL, v, fade, moving);
-    bindAttribs(bufL);
-    gl.drawArrays(gl.LINES, 0, nL);
-    gl.useProgram(progP.p);
-    uniforms(progP, v, fade, moving);
-    bindAttribs(bufP);
-    gl.drawArrays(gl.POINTS, 0, nP);
+    const t = moving ? time : 9.5;
+    const scrim = compact ? theme.scrim * 0.8 : theme.scrim;
+    const col = Math.min(W, 760) / 2;
+
+    // 1. Depth only, so near ridges hide the lines behind them.
+    gl.depthMask(true);
+    gl.clear(gl.DEPTH_BUFFER_BIT);
+    gl.colorMask(false, false, false, false);
+    gl.enable(gl.POLYGON_OFFSET_FILL);
+    gl.useProgram(progDepth.p);
+    camera(progDepth, v, t);
+    gl.uniform1f(progDepth.u.u_radius, RADIUS);
+    gl.uniform4fv(progDepth.u.u_spot, focus.spot);
+    bindTerrain();
+    gl.drawElements(gl.TRIANGLES, terrainI.length, gl.UNSIGNED_SHORT, 0);
+    gl.disable(gl.POLYGON_OFFSET_FILL);
+    gl.colorMask(true, true, true, true);
+    gl.depthMask(false);
+
+    // 2. Contours.
+    let u = progContour.u;
+    gl.useProgram(progContour.p);
+    camera(progContour, v, t);
+    gl.uniform1f(u.u_radius, RADIUS);
+    gl.uniform4fv(u.u_spot, focus.spot);
+    gl.uniform1f(u.c_time, t);
+    gl.uniform1f(u.c_scale, S);
+    gl.uniform1f(u.c_relief, RELIEF);
+    gl.uniform1f(u.c_step, STEP);
+    gl.uniform1f(u.c_lw, Math.max(1, dpr * 0.85));
+    gl.uniform1f(u.c_scrim, scrim);
+    gl.uniform1f(u.c_col, col);
+    gl.uniform1f(u.c_dpr, dpr);
+    gl.uniform1f(u.c_focus, focus.amt);
+    gl.uniform1f(u.c_alpha, theme.alpha);
+    gl.uniform1f(u.c_fade, fade);
+    gl.uniform3fv(u.c_ink, theme.ink);
+    gl.uniform3fv(u.c_accent, theme.accent);
+    gl.uniform2f(u.c_view, W, H);
+    gl.uniform3f(u.c_ptr, ptr.x, H - ptr.y, moving ? ptr.s : 0);
+    gl.drawElements(gl.TRIANGLES, terrainI.length, gl.UNSIGNED_SHORT, 0);
+
+    // 3. Routes, rings and constellation edges, then the points.
+    [progL, progP].forEach((prog) => {
+      u = prog.u;
+      gl.useProgram(prog.p);
+      camera(prog, v, t);
+      gl.uniform1f(u.u_scrimMin, scrim);
+      gl.uniform1f(u.u_col, col);
+      gl.uniform1f(u.u_dpr, dpr);
+      gl.uniform1f(u.u_alpha, theme.marks);
+      gl.uniform1f(u.u_focusOn, focus.amt);
+      gl.uniform1fv(u.u_focus, focus.groups);
+      gl.uniform1f(u.u_fade, fade);
+      gl.uniform3fv(u.u_pal, palFlat);
+      if (prog === progL) {
+        // GL lines are one device pixel wide; on dense screens draw them
+        // again a pixel over so they keep the weight of a hairline.
+        bindMarks(bufL);
+        gl.drawArrays(gl.LINES, 0, nL);
+        if (dpr >= 1.5) {
+          gl.uniform2f(u.u_off, 2 / (W * dpr), 0);
+          gl.drawArrays(gl.LINES, 0, nL);
+          gl.uniform2f(u.u_off, 0, 2 / (H * dpr));
+          gl.drawArrays(gl.LINES, 0, nL);
+        }
+      } else {
+        bindMarks(bufP);
+        gl.drawArrays(gl.POINTS, 0, nP);
+      }
+    });
   }
 
   /* Simulation --------------------------------------------------------- */
 
-  // One cycle: retrieve a document into the context, forward pass up the
-  // stack, the output sharpens onto a token, then the backward pass.
-  const CYCLE = 7.6;
-  function passes() {
-    const s = time % CYCLE;
-    U.beam = s < 1.4 ? s / 1.4 : -9;
-    U.fwd = s >= 1.25 && s < 3.85 ? -0.3 + ((s - 1.25) / 2.6) * 1.6 : -9;
-    U.bwd = s >= 4.3 && s < 6.9 ? 1.3 - ((s - 4.3) / 2.6) * 1.6 : -9;
-    U.arrive = s >= 1.3 ? Math.max(0, 1 - (s - 1.3) / 1.6) : 0;
-    U.sharp = smooth(3.3, 3.9, s) * (1 - smooth(5.6, 6.6, s));
+  // Each optimiser is a single point moved along its route. The shader
+  // lights the route behind it with the same easing.
+  function stepRunners(t) {
+    runners.forEach((r) => {
+      const life = fract(t * r.rate + r.off);
+      const head = 1 - (1 - life) * (1 - life);
+      const f = head * (r.pts.length - 1);
+      const k = Math.min(r.pts.length - 2, Math.floor(f));
+      const a = r.pts[k];
+      const b = r.pts[k + 1];
+      const base = r.i * STRIDE;
+      Pf[base] = lerp(a[0], b[0], f - k);
+      Pf[base + 1] = lerp(a[1], b[1], f - k);
+      Pf[base + 2] = lerp(a[2], b[2], f - k);
+      Pf[base + 7] = smooth(0, 0.06, life) * (1 - smooth(0.82, 1, life));
+    });
+  }
+
+  function upload() {
+    if (lost) return;
+    gl.bindBuffer(gl.ARRAY_BUFFER, bufP);
+    gl.bufferSubData(gl.ARRAY_BUFFER, 0, Pf);
   }
 
   function startRecolor() {
@@ -1001,12 +959,11 @@
     recolorAt = 0;
     recolorAcc = 0;
     recolorSteps = 0;
-    announce("Recoloring the embedding graph, one vertex at a time.");
+    announce("Recoloring the graph above the chart, one vertex at a time.");
     kick();
   }
 
   function stepRecolor(dt) {
-    let dirty = false;
     if (recolorOrder) {
       recolorAcc += dt;
       const every = 4.2 / recolorOrder.length;
@@ -1024,7 +981,6 @@
             flashing.add(v);
           }
           recolorSteps += 1;
-          dirty = true;
         }
         recolorAt += 1;
         if (recolorAt >= recolorOrder.length) {
@@ -1037,12 +993,7 @@
       const i = cloud[v] * STRIDE + 4;
       Pf[i] = Math.max(0, Pf[i] - dt * 1.6);
       if (Pf[i] === 0) flashing.delete(v);
-      dirty = true;
     });
-    if (dirty && !lost) {
-      gl.bindBuffer(gl.ARRAY_BUFFER, bufP);
-      gl.bufferSubData(gl.ARRAY_BUFFER, 0, Pf);
-    }
   }
 
   /* Frame loop --------------------------------------------------------- */
@@ -1089,6 +1040,8 @@
       }
       focus.amt = focus.target;
       stepRecolor(dt);
+      stepRunners(9.5);
+      upload();
       fadeT = Math.min(1, fadeT + dt / 0.7);
       gl.clear(gl.COLOR_BUFFER_BIT);
       if (fadeT < 1) {
@@ -1106,29 +1059,28 @@
 
     // Camera: damped toward the scroll-driven goal.
     viewAt(window.scrollY, goal);
-    blendView(cam, goal, 1 - Math.exp(-dt * 4.2), cam);
+    blendView(cam, goal, 1 - Math.exp(-dt * 3.6), cam);
 
-    const kp = 1 - Math.exp(-dt * 7);
+    const kp = 1 - Math.exp(-dt * 6);
     ptr.x = lerp(ptr.x, ptr.tx, kp);
     ptr.y = lerp(ptr.y, ptr.ty, kp);
     ptr.s = lerp(ptr.s, ptr.on && fineMQ.matches ? 1 : 0, 1 - Math.exp(-dt * 3));
-    focus.amt = lerp(focus.amt, focus.target, 1 - Math.exp(-dt * 6));
+    focus.amt = lerp(focus.amt, focus.target, 1 - Math.exp(-dt * 5));
     if (!focus.target && focus.amt < 0.002) focus.amt = 0;
 
     copyView(cam, view);
     if (ptr.s > 0.001) {
-      view.yaw += (ptr.x / W - 0.5) * 0.08 * ptr.s;
-      view.pitch += (ptr.y / H - 0.5) * 0.05 * ptr.s;
+      view.yaw += (ptr.x / W - 0.5) * 0.06 * ptr.s;
+      view.pitch += (ptr.y / H - 0.5) * 0.035 * ptr.s;
     }
     if (focus.amt > 0.001) {
-      const pull = 0.2 * focus.amt;
+      const pull = 0.16 * focus.amt;
       view.t[0] = lerp(view.t[0], focus.c[0], pull);
       view.t[1] = lerp(view.t[1], focus.c[1], pull);
       view.t[2] = lerp(view.t[2], focus.c[2], pull);
     }
 
     time += dt;
-    passes();
     stepRecolor(dt);
 
     // Once the camera has settled and nothing is happening, ambient motion
@@ -1142,6 +1094,8 @@
       !recolorOrder &&
       !flashing.size;
     if (!settled || now - lastDraw > 31) {
+      stepRunners(time);
+      upload();
       gl.clear(gl.COLOR_BUFFER_BIT);
       draw(view, 1);
       lastDraw = now;
@@ -1175,22 +1129,35 @@
 
   /* Foreground ↔ background links ---------------------------------------
      Hover (mouse), keyboard focus or tap (touch) on anything with a
-     data-graph attribute lights up the matching part of the scene. */
+     data-graph attribute picks out its place on the chart: the contours
+     there warm to the accent colour and the camera leans toward it.
+     spot: [u, v, radius]; groups: marks that brighten with it. */
 
-  const KEY_GROUPS = {
-    llm: [G.NEURON, G.FORGET, G.ATTN, G.OUT],
-    agents: [G.MOE],
-    rl: [G.LAND, G.DESCENT, G.ASCENT],
-    graph: [G.CLOUD, G.CLOUD_EDGE],
-    moa: [G.LAND, G.DESCENT],
-    unlearn: [G.ASCENT, G.FORGET],
-    edit: [G.MEMORY, G.BEAM],
-    anytime: [G.MOE],
-    bestlink: [G.MEMORY],
-    moike: [G.MEMORY, G.BEAM],
-    akita: [G.CHIP],
-    recolor: [G.CLOUD, G.CLOUD_EDGE],
+  const WEST = [-1.15, 0.75, 0.75];
+  const EAST = [1.2, 0.9, 0.8];
+  const SOUTH = [1.0, -1.15, 0.7];
+  const BASINS = [basins[0] / S, basins[2] / S, 0.95];
+  const SKY = [G.CLOUD, G.CLOUD_EDGE];
+
+  const KEYS = {
+    llm: { spot: [0, 0, 1.7] },
+    agents: { spot: EAST },
+    rl: { spot: BASINS, groups: [G.DESCENT, G.ASCENT] },
+    graph: { groups: SKY },
+    moa: { spot: BASINS, groups: [G.DESCENT] },
+    unlearn: { spot: [minima[0][0] + 0.1, minima[0][1], 0.5], groups: [G.ASCENT] },
+    edit: { spot: WEST },
+    anytime: { spot: EAST },
+    bestlink: { spot: WEST },
+    moike: { spot: WEST },
+    akita: { spot: SOUTH },
+    recolor: { groups: SKY },
   };
+
+  const skyCentre = (function () {
+    const pts = cloud.map((i) => [Pf[i * STRIDE], Pf[i * STRIDE + 1], Pf[i * STRIDE + 2]]);
+    return mean(pts);
+  })();
 
   let hoverEl = null;
   let focusEl = null;
@@ -1199,20 +1166,23 @@
   let shownEl = null;
 
   function setFocus(spec) {
-    const groups = [];
-    (spec || "").split(/\s+/).forEach((k) => {
-      (KEY_GROUPS[k] || []).forEach((g) => {
-        if (groups.indexOf(g) === -1) groups.push(g);
-      });
-    });
-    if (!groups.length) {
+    const found = (spec || "")
+      .split(/\s+/)
+      .map((k) => KEYS[k])
+      .filter(Boolean);
+    if (!found.length) {
       focus.target = 0;
     } else {
       focus.groups.fill(0);
-      groups.forEach((g) => (focus.groups[g] = 1));
-      // The landscape is huge; aim the nudge at the paths on it instead.
-      const aim = groups.filter((g) => g !== G.LAND);
-      focus.c = mean((aim.length ? aim : groups).map((g) => centre[g]));
+      found.forEach((k) => (k.groups || []).forEach((g) => (focus.groups[g] = 1)));
+      const spot = (found.filter((k) => k.spot)[0] || {}).spot;
+      if (spot) {
+        focus.spot.set([spot[0] * S, spot[1] * S, spot[2] * S, 1]);
+        focus.c = ground(spot[0], spot[1]);
+      } else {
+        focus.spot[3] = 0;
+        focus.c = skyCentre;
+      }
       focus.target = 1;
     }
     kick();
@@ -1270,7 +1240,8 @@
     syncLinked();
   });
 
-  /* Pointer layer (desktop) ------------------------------------------- */
+  /* Pointer layer (desktop): contours near the cursor darken a little,
+     and the camera leans a degree or two toward it. */
 
   window.addEventListener(
     "pointermove",
@@ -1293,7 +1264,7 @@
     ptr.moved = performance.now();
   });
 
-  /* Graph Theory tag: recolor the embedding graph ---------------------- */
+  /* Graph Theory tag: recolor the constellation ------------------------- */
 
   let note = null;
   let noteTimer = 0;
@@ -1386,6 +1357,7 @@
 
   canvas.addEventListener("webglcontextrestored", () => {
     lost = false;
+    gl.getExtension("OES_standard_derivatives");
     setupGL();
     resize();
   });
@@ -1397,6 +1369,6 @@
   syncTheme();
   resize();
   viewAt(window.scrollY, cam);
-  if (!staticMode) cam.d *= 1.2; // a short settle on arrival
+  if (!staticMode) cam.d *= 1.15; // a short settle on arrival
   kick();
 })();

@@ -1108,7 +1108,7 @@ main,
 }
 
 /* With the scene running, page bands turn translucent so it shows through;
-   the dotted hero texture gives way to the graph. */
+   the dotted hero texture gives way to the contour chart. */
 :root.has-scene .hero { background: transparent; }
 :root.has-scene .hero::before { display: none; }
 :root.has-scene .hero::after { opacity: 0.7; }
