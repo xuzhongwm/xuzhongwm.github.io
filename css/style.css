@@ -23,7 +23,7 @@
   --shadow-lg: 0 2px 6px rgba(20, 71, 126, 0.06), 0 18px 44px rgba(20, 71, 126, 0.12);
   --dot: rgba(20, 71, 126, 0.14);
 
-  --max-width: 900px;
+  --max-width: 1120px;
   --max-width-wide: 1040px;
 
   --font-serif: "Newsreader", "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, "Times New Roman", serif;
@@ -594,8 +594,8 @@ main { counter-reset: section; }
 
 .card-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
-  gap: 0.9rem;
+  grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+  gap: 1.1rem;
   margin: 0 0 1.6rem;
   padding: 0;
   list-style: none;
@@ -605,7 +605,7 @@ main { counter-reset: section; }
 .direction {
   position: relative;
   counter-increment: direction;
-  padding: 1.15rem 1.2rem 1.2rem;
+  padding: 1.6rem 1.7rem 1.7rem;
   background: var(--surface);
   border: 1px solid var(--border);
   border-radius: 12px;
@@ -628,7 +628,7 @@ main { counter-reset: section; }
 }
 
 .direction:hover {
-  transform: translateY(-4px);
+  transform: translateY(-3px);
   box-shadow: var(--shadow-lg);
   border-color: color-mix(in srgb, var(--accent) 28%, var(--border));
 }
@@ -638,26 +638,26 @@ main { counter-reset: section; }
 .direction-num {
   display: block;
   font-family: var(--font-mono);
-  font-size: 0.68rem;
+  font-size: 0.72rem;
   color: var(--text-faint);
   letter-spacing: 0.08em;
-  margin-bottom: 0.5rem;
+  margin-bottom: 0.7rem;
 }
 
 .direction-num::before { content: counter(direction, decimal-leading-zero); }
 
 .direction h3 {
   font-family: var(--font-sans);
-  font-size: 0.94rem;
+  font-size: 1.08rem;
   font-weight: 650;
-  margin: 0 0 0.45rem;
+  margin: 0 0 0.55rem;
   letter-spacing: -0.005em;
 }
 
 .direction p {
   margin: 0;
-  font-size: 0.93rem;
-  line-height: 1.6;
+  font-size: 1rem;
+  line-height: 1.62;
   color: var(--text-muted);
 }
 
@@ -665,18 +665,33 @@ main { counter-reset: section; }
    Panels
    -------------------------------------------------------------------------- */
 
+.panel-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+  gap: 1.1rem;
+}
+
+/* Each panel is a column, so the links line up along the bottom edge
+   however long the description is. */
 .panel {
   position: relative;
-  padding: 1.5rem 1.6rem;
-  margin: 0 0 1.2rem;
+  display: flex;
+  flex-direction: column;
+  padding: 1.6rem 1.7rem;
   background: var(--surface);
   border: 1px solid var(--border);
   border-radius: 12px;
   box-shadow: var(--shadow-sm);
 }
 
-.panel > p { margin: 0 0 0.9rem; }
-.panel > p:last-child { margin-bottom: 0; }
+.panel > p {
+  margin: 0 0 1.2rem;
+  font-size: 1rem;
+  line-height: 1.62;
+  color: var(--text-muted);
+}
+
+.panel > .pub-links { margin-top: auto; }
 
 .panel-head {
   display: flex;
@@ -684,12 +699,12 @@ main { counter-reset: section; }
   align-items: baseline;
   justify-content: space-between;
   gap: 0.4rem 1rem;
-  margin-bottom: 0.8rem;
+  margin-bottom: 0.9rem;
 }
 
 .panel-head h3 {
   font-family: var(--font-sans);
-  font-size: 0.98rem;
+  font-size: 1.08rem;
   font-weight: 650;
   margin: 0;
 }
@@ -722,7 +737,7 @@ main { counter-reset: section; }
   padding: 0;
   list-style: none;
   display: grid;
-  gap: 1rem;
+  gap: 1.1rem;
 }
 
 .pub-card {
@@ -757,18 +772,20 @@ main { counter-reset: section; }
 
 .pub-card:hover::before { transform: scaleY(1); }
 
-/* Cards with a figure from the paper: text on the left, figure on the right. */
+/* Cards with a figure from the paper: text on the left, and the figure
+   taking nearly half the card on the right. */
 .pub-card.has-fig {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 17rem;
-  gap: 1.5rem;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 46%);
+  gap: 2rem;
   align-items: center;
+  padding: 1.6rem 1.7rem;
 }
 
 .pub-fig {
   display: block;
   margin: 0;
-  padding: 0.7rem 0.75rem;
+  padding: 1rem 1.1rem;
   color: var(--text);
   background: var(--surface-2);
   border: 1px solid var(--border);
@@ -782,6 +799,25 @@ main { counter-reset: section; }
   display: block;
   width: 100%;
   height: auto;
+}
+
+/* Line figures are capped so they sit at about the height of the wide
+   diagrams beside them. */
+.pub-fig svg {
+  max-width: 29rem;
+  margin: 0 auto;
+}
+
+/* Beside a large figure the text steps up a size to hold its own. */
+@media (min-width: 861px) {
+  .pub-card.has-fig h3 {
+    font-size: 1.3rem;
+    line-height: 1.35;
+    margin-bottom: 0.65rem;
+  }
+
+  .pub-card.has-fig .pub-authors { font-size: 0.93rem; }
+  .pub-card.has-fig .pub-venue-row { margin-bottom: 0.75rem; }
 }
 
 a.pub-fig { cursor: zoom-in; }
@@ -940,22 +976,26 @@ a.pub-fig:hover { border-color: color-mix(in srgb, var(--accent) 40%, transparen
   padding: 0;
   list-style: none;
   display: grid;
-  gap: 0.2rem;
+  grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+  gap: 1.1rem;
 }
 
 .exp-item {
   display: grid;
-  gap: 0.3rem;
-  padding: 1.15rem 1.1rem;
-  border-radius: 10px;
-  border: 1px solid transparent;
-  transition: background-color 0.22s var(--ease), border-color 0.22s var(--ease), transform 0.22s var(--ease);
+  align-content: start;
+  gap: 0.55rem;
+  padding: 1.6rem 1.7rem;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  box-shadow: var(--shadow-sm);
+  transition: transform 0.28s var(--ease), box-shadow 0.28s var(--ease), border-color 0.28s var(--ease);
 }
 
 .exp-item:hover {
-  background: var(--surface);
-  border-color: var(--border);
-  transform: translateX(3px);
+  transform: translateY(-3px);
+  box-shadow: var(--shadow-lg);
+  border-color: color-mix(in srgb, var(--accent) 28%, var(--border));
 }
 
 .exp-head {
@@ -967,14 +1007,14 @@ a.pub-fig:hover { border-color: color-mix(in srgb, var(--accent) 40%, transparen
 
 .exp-head h3 {
   font-family: var(--font-sans);
-  font-size: 0.98rem;
+  font-size: 1.08rem;
   font-weight: 650;
   margin: 0;
 }
 
 .exp-role {
   font-family: var(--font-sans);
-  font-size: 0.78rem;
+  font-size: 0.82rem;
   color: var(--text-faint);
   letter-spacing: 0.02em;
 }
@@ -1003,7 +1043,7 @@ a.pub-fig:hover { border-color: color-mix(in srgb, var(--accent) 40%, transparen
 
 .exp-item p {
   margin: 0;
-  font-size: 0.95rem;
+  font-size: 1rem;
   line-height: 1.62;
   color: var(--text-muted);
   max-width: 68ch;
@@ -1231,8 +1271,8 @@ main,
 
 .exp-item.is-linked,
 .exp-item:focus-within {
-  background: var(--surface);
-  border-color: var(--border);
+  box-shadow: var(--shadow-lg);
+  border-color: color-mix(in srgb, var(--accent) 28%, var(--border));
 }
 
 .panel {
@@ -1243,7 +1283,7 @@ main,
 .panel.is-linked,
 .panel:focus-within {
   border-color: color-mix(in srgb, var(--accent) 28%, var(--border));
-  box-shadow: var(--shadow-md);
+  box-shadow: var(--shadow-lg);
 }
 
 .tag {
@@ -1376,6 +1416,15 @@ main,
    -------------------------------------------------------------------------- */
 
 @media (max-width: 860px) {
+  /* Too narrow for two columns: the figure goes above the text, as wide as
+     the card allows. */
+  .pub-card.has-fig {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 1.1rem;
+  }
+
+  .pub-fig { order: -1; }
+
   .section-nav { display: none; }
 
   .icon-rail {
@@ -1416,18 +1465,13 @@ main,
 
   .bio { font-size: 1.04rem; }
 
-  .panel { padding: 1.2rem 1.1rem; }
+  .panel,
+  .direction,
+  .exp-item { padding: 1.2rem 1.1rem; }
 
-  /* Figure above the text, at a sensible size. */
-  .pub-card.has-fig {
-    grid-template-columns: minmax(0, 1fr);
-    gap: 1rem;
-  }
+  .pub-card.has-fig { padding: 1.2rem 1.1rem; }
 
-  .pub-fig {
-    order: -1;
-    max-width: 19rem;
-  }
+  .pub-fig { padding: 0.7rem 0.75rem; }
 
   .footer-inner { justify-content: flex-start; }
 }

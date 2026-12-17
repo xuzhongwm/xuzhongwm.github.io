@@ -667,7 +667,7 @@
 
   /* State -------------------------------------------------------------- */
 
-  const COLUMN = 900; // width of the text column (--max-width in the CSS)
+  const COLUMN = 1120; // width of the text column (--max-width in the CSS)
 
   let W = 0;
   let H = 0;
