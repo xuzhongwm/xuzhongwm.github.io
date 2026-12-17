@@ -732,11 +732,13 @@ main { counter-reset: section; }
    Publication cards
    -------------------------------------------------------------------------- */
 
+/* Every card is as tall as the tallest one. */
 .pub-list-home {
   margin: 0;
   padding: 0;
   list-style: none;
   display: grid;
+  grid-auto-rows: 1fr;
   gap: 1.1rem;
 }
 
@@ -782,8 +784,13 @@ main { counter-reset: section; }
   padding: 1.6rem 1.7rem;
 }
 
+/* The frame has one fixed shape, so figures of different proportions still
+   give cards of the same size; each figure is centred inside it. */
 .pub-fig {
-  display: block;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  aspect-ratio: 5 / 3;
   margin: 0;
   padding: 1rem 1.1rem;
   color: var(--text);
@@ -799,6 +806,8 @@ main { counter-reset: section; }
   display: block;
   width: 100%;
   height: auto;
+  max-height: 100%;
+  object-fit: contain;
 }
 
 /* Line figures are capped so they sit at about the height of the wide
