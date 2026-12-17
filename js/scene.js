@@ -667,6 +667,8 @@
 
   /* State -------------------------------------------------------------- */
 
+  const COLUMN = 900; // width of the text column (--max-width in the CSS)
+
   let W = 0;
   let H = 0;
   let dpr = 1;
@@ -711,7 +713,7 @@
     canvas.height = Math.round(H * dpr);
     if (!lost) gl.viewport(0, 0, canvas.width, canvas.height);
     focal = Math.max(W, H) * 0.78;
-    shiftMax = smooth(980, 1280, W) * Math.min(W * 0.3, (W - 760) / 2 + 120);
+    shiftMax = smooth(980, 1280, W) * Math.min(W * 0.3, (W - COLUMN) / 2 + 120);
     measure();
     kick();
   }
@@ -742,7 +744,7 @@
     const moving = !staticMode;
     const t = moving ? time : 9.5;
     const scrim = compact ? theme.scrim * 0.8 : theme.scrim;
-    const col = Math.min(W, 760) / 2;
+    const col = Math.min(W, COLUMN) / 2;
 
     // 1. Depth only, so near ridges hide the lines behind them.
     gl.depthMask(true);

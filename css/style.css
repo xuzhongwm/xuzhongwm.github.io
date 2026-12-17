@@ -23,7 +23,7 @@
   --shadow-lg: 0 2px 6px rgba(20, 71, 126, 0.06), 0 18px 44px rgba(20, 71, 126, 0.12);
   --dot: rgba(20, 71, 126, 0.14);
 
-  --max-width: 760px;
+  --max-width: 900px;
   --max-width-wide: 1040px;
 
   --font-serif: "Newsreader", "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, "Times New Roman", serif;
@@ -757,6 +757,91 @@ main { counter-reset: section; }
 
 .pub-card:hover::before { transform: scaleY(1); }
 
+/* Cards with a figure from the paper: text on the left, figure on the right. */
+.pub-card.has-fig {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 17rem;
+  gap: 1.5rem;
+  align-items: center;
+}
+
+.pub-fig {
+  display: block;
+  margin: 0;
+  padding: 0.7rem 0.75rem;
+  color: var(--text);
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  border-radius: 9px;
+  line-height: 0;
+  transition: border-color 0.18s var(--ease);
+}
+
+.pub-fig img,
+.pub-fig svg {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+a.pub-fig { cursor: zoom-in; }
+a.pub-fig:hover { border-color: color-mix(in srgb, var(--accent) 40%, transparent); }
+
+/* Raster figures were drawn for a white page: keep them on a paper-toned
+   plate in both themes and let the plate show through their white. */
+.pub-fig--plate { background: #f7f5f1; }
+.pub-fig--plate img { mix-blend-mode: multiply; }
+
+:root[data-theme="dark"] .pub-fig--plate { background: #d6d3cc; }
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .pub-fig--plate { background: #d6d3cc; }
+}
+
+/* Line figures redrawn as SVG take the theme's ink. */
+.pub-fig .e {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.pub-fig .r {
+  fill: none;
+  stroke: var(--text-faint);
+  stroke-width: 1;
+  stroke-dasharray: 3 2.6;
+}
+
+.pub-fig .v {
+  fill: var(--surface-2);
+  stroke: currentColor;
+  stroke-width: 1;
+  stroke-linejoin: round;
+}
+
+.pub-fig .l {
+  font-family: var(--font-serif);
+  font-style: italic;
+  font-size: 10.5px;
+  fill: currentColor;
+}
+
+/* The four colors a–d, tinted so a recoloring is visible at a glance; the
+   vertices that have just moved get a heavier outline. */
+.pub-fig .c-a { fill: color-mix(in srgb, #3b76b8 30%, var(--surface-2)); }
+.pub-fig .c-b { fill: color-mix(in srgb, #c8922a 34%, var(--surface-2)); }
+.pub-fig .c-c { fill: color-mix(in srgb, #1e9a8c 30%, var(--surface-2)); }
+.pub-fig .c-d { fill: color-mix(in srgb, #c9604f 32%, var(--surface-2)); }
+.pub-fig .is-moved { stroke-width: 1.8; }
+
+.pub-fig .p {
+  font-family: var(--font-sans);
+  font-size: 8px;
+  fill: var(--text-faint);
+}
+
 .pub-venue-row {
   display: flex;
   flex-wrap: wrap;
@@ -779,6 +864,13 @@ main { counter-reset: section; }
   font-size: 0.87rem;
   color: var(--text-muted);
   margin: 0 0 0.9rem;
+}
+
+.pub-note {
+  display: block;
+  margin-top: 0.2rem;
+  font-size: 0.78rem;
+  color: var(--text-faint);
 }
 
 .pub-authors strong {
@@ -1325,6 +1417,17 @@ main,
   .bio { font-size: 1.04rem; }
 
   .panel { padding: 1.2rem 1.1rem; }
+
+  /* Figure above the text, at a sensible size. */
+  .pub-card.has-fig {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 1rem;
+  }
+
+  .pub-fig {
+    order: -1;
+    max-width: 19rem;
+  }
 
   .footer-inner { justify-content: flex-start; }
 }
