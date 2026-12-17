@@ -1015,8 +1015,6 @@
     moa: { spot: BASINS, groups: [G.DESCENT] },
     unlearn: { spot: [minima[0][0] + 0.1, minima[0][1], 0.5], groups: [G.ASCENT] },
     edit: { spot: WEST },
-    anytime: { spot: EAST },
-    bestlink: { spot: WEST },
     moike: { spot: WEST },
     akita: { spot: SOUTH },
     recolor: { groups: SKY },
