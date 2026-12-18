@@ -39,7 +39,7 @@
     <!-- The ?v= values below are content hashes. Change one whenever its
          file changes, so browsers never pair this page with a cached older
          stylesheet or script (GitHub Pages lets them cache for 10 minutes). -->
-    <link rel="stylesheet" href="css/style.css?v=47171465" />
+    <link rel="stylesheet" href="css/style.css?v=ef25a6bb" />
   </head>
   <body id="top">
     <canvas id="scene" class="scene" aria-hidden="true"></canvas>
@@ -225,10 +225,9 @@ Hi! I’m a Computer Science undergrad at Columbia University working on LLM pos
           <div class="research-areas">
             <p>
               <strong>Post-Training &amp; Agentic Capabilities:</strong> I develop
-              algorithms and data pipelines to train more capable AI systems. To
-              be more precise, I research on how to improve post-training&#8288;—including
-              RLVR with multi-objective rewards, how to gather synthetic training data and how it shapes
-              downstream agent behavior, and how to realize co-evolving training
+              algorithms and data pipelines to train more capable AI systems through post-training. To
+              be more precise, my work includes RLVR with multi-objective rewards, improving synthetic training data 
+              and researching on how it shapes downstream agent behavior, and thinking about realizing co-evolving training
               loops.
             </p>
 
@@ -357,15 +356,71 @@ Hi! I’m a Computer Science undergrad at Columbia University working on LLM pos
                   </a>
                 </div>
               </div>
-              <figure class="pub-fig pub-fig--plate">
-                <img
-                  src="images/pubs/mo-ike-overview.webp"
-                  alt="MO-IKE method overview: a retriever policy samples prompts from preselected demonstrations, an LLM scores them, and the rewards are combined with a Lagrangian to update the policy."
-                  width="1400"
-                  height="579"
-                  loading="lazy"
-                  decoding="async"
-                />
+              <figure class="pub-fig">
+                <svg viewBox="0 0 262 146" role="img" aria-label="Motivating observation from the paper, for one CounterFact edit. With 0 to 2 RETAIN demonstrations in the prompt the edit succeeds but retention fails; with 3 to 9 both succeed; with 10 to 15 retention succeeds but the edit fails.">
+                  <rect class="band" x="98.5" y="47" width="85.4" height="60" rx="5"/>
+                  <circle class="d d-ink" cx="68.0" cy="13.6" r="2.6"/>
+                  <text class="t" x="74.0" y="16">success</text>
+                  <circle class="d d-ink is-fail" cx="112.0" cy="13.6" r="2.6"/>
+                  <text class="t" x="118.0" y="16">failure</text>
+                  <text class="t" x="255.0" y="16" text-anchor="end">CounterFact · case 49</text>
+                  <text class="t" x="80.2" y="40" text-anchor="middle">retention fails</text>
+                  <text class="t t-ok" x="141.2" y="40" text-anchor="middle">both succeed</text>
+                  <text class="t" x="220.5" y="40" text-anchor="middle">edit fails</text>
+                  <text class="t t-row" x="57.0" y="65.7" text-anchor="end">Edit success</text>
+                  <path class="trk" d="M68.0 63 L251.0 63"/>
+                  <circle class="d d-edit" cx="68.0" cy="63" r="3.7"/>
+                  <circle class="d d-edit" cx="80.2" cy="63" r="3.7"/>
+                  <circle class="d d-edit" cx="92.4" cy="63" r="3.7"/>
+                  <circle class="d d-edit" cx="104.6" cy="63" r="3.7"/>
+                  <circle class="d d-edit" cx="116.8" cy="63" r="3.7"/>
+                  <circle class="d d-edit" cx="129.0" cy="63" r="3.7"/>
+                  <circle class="d d-edit" cx="141.2" cy="63" r="3.7"/>
+                  <circle class="d d-edit" cx="153.4" cy="63" r="3.7"/>
+                  <circle class="d d-edit" cx="165.6" cy="63" r="3.7"/>
+                  <circle class="d d-edit" cx="177.8" cy="63" r="3.7"/>
+                  <circle class="d d-edit is-fail" cx="190.0" cy="63" r="3.7"/>
+                  <circle class="d d-edit is-fail" cx="202.2" cy="63" r="3.7"/>
+                  <circle class="d d-edit is-fail" cx="214.4" cy="63" r="3.7"/>
+                  <circle class="d d-edit is-fail" cx="226.6" cy="63" r="3.7"/>
+                  <circle class="d d-edit is-fail" cx="238.8" cy="63" r="3.7"/>
+                  <circle class="d d-edit is-fail" cx="251.0" cy="63" r="3.7"/>
+                  <text class="t t-row" x="57.0" y="93.7" text-anchor="end">Retention</text>
+                  <path class="trk" d="M68.0 91 L251.0 91"/>
+                  <circle class="d d-keep is-fail" cx="68.0" cy="91" r="3.7"/>
+                  <circle class="d d-keep is-fail" cx="80.2" cy="91" r="3.7"/>
+                  <circle class="d d-keep is-fail" cx="92.4" cy="91" r="3.7"/>
+                  <circle class="d d-keep" cx="104.6" cy="91" r="3.7"/>
+                  <circle class="d d-keep" cx="116.8" cy="91" r="3.7"/>
+                  <circle class="d d-keep" cx="129.0" cy="91" r="3.7"/>
+                  <circle class="d d-keep" cx="141.2" cy="91" r="3.7"/>
+                  <circle class="d d-keep" cx="153.4" cy="91" r="3.7"/>
+                  <circle class="d d-keep" cx="165.6" cy="91" r="3.7"/>
+                  <circle class="d d-keep" cx="177.8" cy="91" r="3.7"/>
+                  <circle class="d d-keep" cx="190.0" cy="91" r="3.7"/>
+                  <circle class="d d-keep" cx="202.2" cy="91" r="3.7"/>
+                  <circle class="d d-keep" cx="214.4" cy="91" r="3.7"/>
+                  <circle class="d d-keep" cx="226.6" cy="91" r="3.7"/>
+                  <circle class="d d-keep" cx="238.8" cy="91" r="3.7"/>
+                  <circle class="d d-keep" cx="251.0" cy="91" r="3.7"/>
+                  <text class="t t-tick" x="68.0" y="119" text-anchor="middle">0</text>
+                  <text class="t t-tick" x="80.2" y="119" text-anchor="middle">1</text>
+                  <text class="t t-tick" x="92.4" y="119" text-anchor="middle">2</text>
+                  <text class="t t-tick" x="104.6" y="119" text-anchor="middle">3</text>
+                  <text class="t t-tick" x="116.8" y="119" text-anchor="middle">4</text>
+                  <text class="t t-tick" x="129.0" y="119" text-anchor="middle">5</text>
+                  <text class="t t-tick" x="141.2" y="119" text-anchor="middle">6</text>
+                  <text class="t t-tick" x="153.4" y="119" text-anchor="middle">7</text>
+                  <text class="t t-tick" x="165.6" y="119" text-anchor="middle">8</text>
+                  <text class="t t-tick" x="177.8" y="119" text-anchor="middle">9</text>
+                  <text class="t t-tick" x="190.0" y="119" text-anchor="middle">10</text>
+                  <text class="t t-tick" x="202.2" y="119" text-anchor="middle">11</text>
+                  <text class="t t-tick" x="214.4" y="119" text-anchor="middle">12</text>
+                  <text class="t t-tick" x="226.6" y="119" text-anchor="middle">13</text>
+                  <text class="t t-tick" x="238.8" y="119" text-anchor="middle">14</text>
+                  <text class="t t-tick" x="251.0" y="119" text-anchor="middle">15</text>
+                  <text class="t" x="159.5" y="134" text-anchor="middle">Number of RETAIN demonstrations in the prompt</text>
+                </svg>
               </figure>
             </li>
           </ul>

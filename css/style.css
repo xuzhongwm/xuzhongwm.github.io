@@ -1197,6 +1197,48 @@ main { counter-reset: section; }
   fill: var(--text-faint);
 }
 
+/* Dot chart (the MO-IKE trade-off figure): one dot per prompt, filled where
+   the outcome was a success and hollow where it failed. */
+.pub-fig .band { fill: color-mix(in srgb, var(--accent) 10%, transparent); }
+
+.pub-fig .trk {
+  stroke: var(--border-strong);
+  stroke-width: 1;
+}
+
+.pub-fig .d {
+  fill: var(--series);
+  stroke: var(--series);
+  stroke-width: 1.3;
+}
+
+.pub-fig .d.is-fail { fill: var(--surface-2); }
+.pub-fig .d-edit { --series: color-mix(in srgb, #cf6a28 82%, var(--text)); }
+.pub-fig .d-keep { --series: var(--accent); }
+.pub-fig .d-ink { --series: var(--text-muted); }
+
+.pub-fig .t {
+  font-family: var(--font-sans);
+  font-size: 7.4px;
+  fill: var(--text-muted);
+}
+
+.pub-fig .t-row {
+  font-size: 7.8px;
+  font-weight: 600;
+  fill: currentColor;
+}
+
+.pub-fig .t-tick {
+  font-size: 6.2px;
+  fill: var(--text-faint);
+}
+
+.pub-fig .t-ok {
+  font-weight: 600;
+  fill: var(--accent);
+}
+
 .pub-venue-row {
   display: flex;
   flex-wrap: wrap;
