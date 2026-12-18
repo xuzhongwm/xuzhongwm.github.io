@@ -340,17 +340,20 @@ img { max-width: 100%; }
   z-index: 1;
 }
 
-.hero-top {
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 2.4rem;
-  /* Clears the avatar's glow, which bleeds 7px past the image, so the last
-     pill below can't collide with it. */
-  margin-bottom: 2rem;
+/* Two columns: the text block on the left, the portrait on the right,
+   centred against it so the pair reads as one composition. */
+.hero-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) clamp(168px, 21vw, 236px);
+  align-items: center;
+  gap: clamp(2rem, 5vw, 4.5rem);
 }
 
-.hero-head { min-width: 0; }
+.hero-text { min-width: 0; }
+
+.hero-text h1 { margin-bottom: 1.5rem; }
+
+.hero-text .bio { margin-bottom: 1.5rem; }
 
 .eyebrow {
   display: inline-flex;
@@ -403,13 +406,14 @@ h1 {
 
 .avatar-frame {
   position: relative;
-  flex-shrink: 0;
+  /* The glow bleeds 6px past the image; keep it inside the column. */
+  margin: 6px;
 }
 
 .avatar-frame::before {
   content: "";
   position: absolute;
-  inset: -7px;
+  inset: -6px;
   border-radius: 20px;
   background: linear-gradient(140deg, var(--brand-blue), var(--accent-2), transparent 70%);
   opacity: 0.7;
@@ -418,15 +422,17 @@ h1 {
 
 .avatar-frame:hover::before {
   opacity: 1;
-  transform: scale(1.02) rotate(-1.5deg);
+  transform: scale(1.015) rotate(-1deg);
 }
 
 .avatar {
   position: relative;
   display: block;
-  width: 158px;
-  height: 158px;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 4 / 5;
   object-fit: cover;
+  object-position: 50% 40%;
   border-radius: 14px;
   box-shadow: var(--shadow-md);
 }
@@ -588,6 +594,27 @@ main { counter-reset: section; }
 
 .section > .wrap > p:last-child { margin-bottom: 0; }
 
+/* Research: the two interests run side by side, so the section uses the
+   full column instead of leaving its right half empty. */
+.research-areas {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1.6rem 3.5rem;
+  margin-top: 1.7rem;
+}
+
+.research-areas p {
+  margin: 0;
+  padding-top: 1.15rem;
+  border-top: 1px solid var(--border-strong);
+}
+
+.research-areas strong { color: var(--accent); }
+
+@media (max-width: 860px) {
+  .research-areas { grid-template-columns: minmax(0, 1fr); }
+}
+
 /* --------------------------------------------------------------------------
    Research direction cards
    -------------------------------------------------------------------------- */
@@ -729,6 +756,293 @@ main { counter-reset: section; }
 }
 
 /* --------------------------------------------------------------------------
+   Project cards
+   --------------------------------------------------------------------------
+   Projects reuse the publication card; in place of a figure each one has a
+   small interactive stage built by js/projects.js. Until that script has
+   built the stage, the card is a single column of text. */
+
+.project:not(.has-stage) { grid-template-columns: minmax(0, 1fr); }
+.project:not(.has-stage) .project-stage { display: none; }
+
+.project-desc {
+  margin: 0 0 1.15rem;
+  max-width: 50ch;
+  font-size: 1rem;
+  line-height: 1.62;
+  color: var(--text-muted);
+}
+
+.project-stage {
+  display: flex;
+  flex-direction: column;
+  aspect-ratio: 5 / 3;
+  min-width: 0;
+  padding: 0.9rem 1rem 0.7rem;
+  color: var(--text);
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  border-radius: 9px;
+}
+
+.stage-svg {
+  display: block;
+  flex: 1;
+  width: 100%;
+  min-height: 0;
+  overflow: visible;
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+.stage-svg text {
+  font-family: var(--font-sans);
+  font-size: 9px;
+  fill: currentColor;
+}
+
+.stage-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.9rem;
+  margin-top: 0.5rem;
+  padding-top: 0.45rem;
+  border-top: 1px solid var(--border);
+}
+
+/* Room for two lines is always reserved, so the drawing does not jump when
+   a longer message replaces a shorter one. */
+.stage-hint {
+  display: flex;
+  align-items: center;
+  min-height: 2.7em;
+  margin: 0;
+  font-family: var(--font-sans);
+  font-size: 0.76rem;
+  line-height: 1.35;
+  color: var(--text-muted);
+}
+
+.stage-btn {
+  flex-shrink: 0;
+  font-family: var(--font-sans);
+  font-size: 0.74rem;
+  font-weight: 500;
+  color: var(--text-muted);
+  background: var(--surface);
+  padding: 0.28rem 0.65rem;
+  border: 1px solid var(--border-strong);
+  border-radius: 7px;
+  cursor: pointer;
+  transition: color 0.18s var(--ease), background-color 0.18s var(--ease), border-color 0.18s var(--ease);
+}
+
+.stage-btn:hover {
+  color: var(--accent);
+  background: var(--accent-soft);
+  border-color: color-mix(in srgb, var(--accent) 40%, transparent);
+}
+
+/* Autoplay "presses" the button so the reader sees what it does. */
+.stage-btn.is-auto {
+  color: var(--accent);
+  background: var(--accent-soft);
+  border-color: color-mix(in srgb, var(--accent) 40%, transparent);
+}
+
+/* Recoloring: the same four tints as the figure in the paper's card. */
+.stage-svg .edge {
+  stroke: currentColor;
+  stroke-width: 1;
+  opacity: 0.45;
+  transition: opacity 0.18s var(--ease), stroke-width 0.18s var(--ease);
+}
+
+.stage-svg .edge.is-near {
+  opacity: 1;
+  stroke-width: 1.5;
+}
+
+.stage-svg .vx {
+  cursor: pointer;
+  outline: none;
+}
+
+.stage-svg .vx circle {
+  stroke: currentColor;
+  stroke-width: 1;
+  transition: fill 0.28s var(--ease), stroke-width 0.18s var(--ease);
+}
+
+.stage-svg .vx:hover circle,
+.stage-svg .vx:focus-visible circle { stroke-width: 2; }
+
+.stage-svg .vx:focus-visible circle { stroke: var(--accent); }
+
+.stage-svg .vx-name {
+  font-family: var(--font-serif);
+  font-style: italic;
+  font-size: 11.5px;
+  pointer-events: none;
+}
+
+.stage-svg .k0 circle { fill: color-mix(in srgb, #3b76b8 30%, var(--surface-2)); }
+.stage-svg .k1 circle { fill: color-mix(in srgb, #c8922a 34%, var(--surface-2)); }
+.stage-svg .k2 circle { fill: color-mix(in srgb, #1e9a8c 30%, var(--surface-2)); }
+.stage-svg .k3 circle { fill: color-mix(in srgb, #c9604f 32%, var(--surface-2)); }
+
+.stage-svg .vx.is-stuck {
+  transform-box: fill-box;
+  animation: stage-stuck 0.36s var(--ease);
+}
+
+/* Autoplay marks the vertex it is about to recolor, as a click would. */
+.stage-svg .tap {
+  fill: none;
+  stroke: var(--accent);
+  stroke-width: 1.6;
+  opacity: 0;
+  pointer-events: none;
+  transform-box: fill-box;
+  transform-origin: center;
+}
+
+.stage-svg .tap.is-on { animation: stage-tap 0.7s var(--ease); }
+
+@keyframes stage-tap {
+  0% { opacity: 0.85; transform: scale(1); }
+  100% { opacity: 0; transform: scale(1.9); }
+}
+
+@keyframes stage-stuck {
+  20% { transform: translateX(-3px); }
+  50% { transform: translateX(3px); }
+  80% { transform: translateX(-1.5px); }
+}
+
+/* Objectives */
+.stage-svg .tri {
+  fill: color-mix(in srgb, var(--accent) 5%, transparent);
+  stroke: var(--border-strong);
+  stroke-width: 1;
+  stroke-linejoin: round;
+}
+
+.stage-svg .pull {
+  stroke: var(--accent);
+  stroke-linecap: round;
+}
+
+.stage-svg .obj { fill: var(--accent); }
+
+.stage-svg .obj-name {
+  font-size: 9.5px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+}
+
+.stage-svg .knob {
+  cursor: grab;
+  outline: none;
+}
+
+.stage-svg .knob:active { cursor: grabbing; }
+
+.stage-svg .knob-core {
+  fill: var(--surface);
+  stroke: var(--accent);
+  stroke-width: 2.2;
+}
+
+.stage-svg .knob-halo {
+  fill: var(--accent);
+  opacity: 0;
+  transform-box: fill-box;
+  transform-origin: center;
+}
+
+.stage-svg .knob.is-idle .knob-halo { animation: stage-halo 2.6s var(--ease) infinite; }
+.stage-svg .knob:focus-visible .knob-halo { opacity: 0.22; }
+
+/* Only the knob swallows touch drags, so the page still scrolls when a
+   finger lands anywhere else on the stage. */
+.stage-svg .knob-grip {
+  fill: transparent;
+  touch-action: none;
+}
+
+@keyframes stage-halo {
+  0% { opacity: 0.32; transform: scale(0.6); }
+  70%, 100% { opacity: 0; transform: scale(1.5); }
+}
+
+/* Trace */
+.stage-svg .wire {
+  stroke: var(--border-strong);
+  stroke-width: 1.2;
+}
+
+.stage-svg .part rect {
+  fill: var(--surface);
+  stroke: var(--border-strong);
+  stroke-width: 1;
+  transition: stroke 0.18s var(--ease);
+}
+
+.stage-svg .part text {
+  font-size: 9.5px;
+  font-weight: 600;
+  pointer-events: none;
+}
+
+.stage-svg .part.is-source { cursor: pointer; }
+.stage-svg .part.is-source:hover rect { stroke: var(--accent); }
+
+.stage-svg .part.is-hit rect { animation: stage-hit 0.5s var(--ease); }
+
+@keyframes stage-hit {
+  0% { fill: var(--accent-soft); stroke: var(--accent); }
+  100% { fill: var(--surface); stroke: var(--border-strong); }
+}
+
+.stage-svg .msg {
+  fill: var(--accent);
+  opacity: 0;
+}
+
+.stage-svg .msg.is-on { opacity: 1; }
+
+.stage-svg .th {
+  font-size: 7.6px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  fill: var(--text-faint);
+}
+
+.stage-svg .rule { stroke: var(--border-strong); }
+
+.stage-svg .td {
+  font-family: var(--font-mono);
+  font-size: 8.4px;
+}
+
+.stage-svg .empty { fill: var(--text-faint); }
+
+.stage-svg .row.is-new { animation: stage-row 0.4s var(--ease); }
+
+@keyframes stage-row {
+  0% { opacity: 0; transform: translateY(4px); }
+  100% { opacity: 1; transform: none; }
+}
+
+@media (max-width: 620px) {
+  /* A taller stage keeps the drawing legible on a phone. */
+  .project-stage { aspect-ratio: 4 / 3; }
+}
+
+/* --------------------------------------------------------------------------
    Publication cards
    -------------------------------------------------------------------------- */
 
@@ -798,7 +1112,6 @@ main { counter-reset: section; }
   border: 1px solid var(--border);
   border-radius: 9px;
   line-height: 0;
-  transition: border-color 0.18s var(--ease);
 }
 
 .pub-fig img,
@@ -828,9 +1141,6 @@ main { counter-reset: section; }
   .pub-card.has-fig .pub-authors { font-size: 0.93rem; }
   .pub-card.has-fig .pub-venue-row { margin-bottom: 0.75rem; }
 }
-
-a.pub-fig { cursor: zoom-in; }
-a.pub-fig:hover { border-color: color-mix(in srgb, var(--accent) 40%, transparent); }
 
 /* Raster figures were drawn for a white page: keep them on a paper-toned
    plate in both themes and let the plate show through their white. */
@@ -1457,18 +1767,18 @@ main,
 @media (max-width: 620px) {
   .hero { padding: 3.4rem 0 2.6rem; }
 
-  .hero-top {
-    flex-direction: column-reverse;
-    align-items: flex-start;
+  /* Stacked: a smaller portrait sits above the name. */
+  .hero-grid {
+    grid-template-columns: minmax(0, 1fr);
     gap: 1.6rem;
-    /* Stacked here, so the avatar is no longer beside the pills. */
-    margin-bottom: 1.4rem;
   }
 
-  .avatar {
-    width: 108px;
-    height: 108px;
+  .avatar-frame {
+    order: -1;
+    width: 124px;
   }
+
+  .hero-text h1 { margin-bottom: 1.2rem; }
 
   .section { padding: 3rem 0; }
 

@@ -39,7 +39,7 @@
     <!-- The ?v= values below are content hashes. Change one whenever its
          file changes, so browsers never pair this page with a cached older
          stylesheet or script (GitHub Pages lets them cache for 10 minutes). -->
-    <link rel="stylesheet" href="css/style.css?v=796ef7ac" />
+    <link rel="stylesheet" href="css/style.css?v=47171465" />
   </head>
   <body id="top">
     <canvas id="scene" class="scene" aria-hidden="true"></canvas>
@@ -146,118 +146,100 @@
 
     <main>
       <section class="hero">
-        <div class="wrap">
-          <div class="hero-top">
-            <div class="hero-head">
-              <h1>Xuzhong Wang</h1>
-            </div>
+        <div class="wrap hero-grid">
+          <div class="hero-text">
+            <h1>Xuzhong Wang</h1>
 
-            <div class="avatar-frame">
-              <img class="avatar" src="images/selfie.jpg" alt="Xuzhong Wang" />
-            </div>
+            <ul class="pill-links">
+              <li>
+                <a class="pill pill-primary" href="mailto:xw3193@columbia.edu">
+                  <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+                    <path
+                      d="M2.25 6.75A2.25 2.25 0 0 1 4.5 4.5h15a2.25 2.25 0 0 1 2.25 2.25v.34l-9.75 5.42L2.25 7.1v-.35Zm0 2.06v8.44A2.25 2.25 0 0 0 4.5 19.5h15a2.25 2.25 0 0 0 2.25-2.25V8.81l-9.2 5.11a1.5 1.5 0 0 1-1.46 0L2.25 8.81Z"
+                    />
+                  </svg>
+                  xw3193@columbia.edu
+                </a>
+              </li>
+              <li>
+                <a
+                  class="pill"
+                  href="https://github.com/xuzhongwm"
+                  target="_blank"
+                  rel="noopener"
+                >
+                  <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+                    <path
+                      d="M12 .5C5.73.5.5 5.73.5 12c0 5.09 3.29 9.39 7.86 10.91.58.11.79-.25.79-.56 0-.28-.01-1.02-.02-2-3.2.7-3.88-1.54-3.88-1.54-.53-1.34-1.29-1.7-1.29-1.7-1.05-.72.08-.71.08-.71 1.16.08 1.77 1.19 1.77 1.19 1.03 1.76 2.7 1.25 3.36.96.1-.75.4-1.25.73-1.54-2.55-.29-5.23-1.28-5.23-5.69 0-1.26.45-2.29 1.19-3.09-.12-.29-.52-1.46.11-3.05 0 0 .97-.31 3.18 1.18a11 11 0 0 1 2.9-.39c.98 0 1.97.13 2.9.39 2.21-1.49 3.18-1.18 3.18-1.18.63 1.59.23 2.76.11 3.05.74.8 1.19 1.83 1.19 3.09 0 4.42-2.69 5.4-5.25 5.68.41.36.78 1.06.78 2.15 0 1.55-.01 2.8-.01 3.18 0 .31.21.68.8.56A10.52 10.52 0 0 0 23.5 12C23.5 5.73 18.27.5 12 .5Z"
+                    />
+                  </svg>
+                  GitHub
+                </a>
+              </li>
+              <li>
+                <a
+                  class="pill"
+                  href="https://www.linkedin.com/in/xuzhong-wang-b7251b270/"
+                  target="_blank"
+                  rel="noopener"
+                >
+                  <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+                    <path
+                      d="M20.45 20.45h-3.56v-5.57c0-1.33-.02-3.04-1.85-3.04-1.86 0-2.15 1.45-2.15 2.94v5.67H9.34V9h3.42v1.56h.05c.48-.9 1.64-1.85 3.38-1.85 3.6 0 4.27 2.37 4.27 5.46v6.28ZM5.34 7.43a2.07 2.07 0 1 1 0-4.14 2.07 2.07 0 0 1 0 4.14ZM7.12 20.45H3.56V9h3.56v11.45Z"
+                    />
+                  </svg>
+                  LinkedIn
+                </a>
+              </li>
+            </ul>
+
+            <p class="bio">
+Hi! I’m a Computer Science undergrad at Columbia University working on LLM post-training and AI safety. Previously, I did a brief stint of research in mathematics, with a focus on graph theory and combinatorics.
+            </p>
+
+            <ul class="tag-row">
+              <li class="tag-label">Interests</li>
+              <li class="tag" data-graph="llm">Large Language Models</li>
+              <li class="tag" data-graph="agents">Agents</li>
+              <li class="tag" data-graph="rl">Reinforcement Learning</li>
+            </ul>
           </div>
 
-          <ul class="pill-links">
-            <li>
-              <a class="pill pill-primary" href="mailto:xw3193@columbia.edu">
-                <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
-                  <path
-                    d="M2.25 6.75A2.25 2.25 0 0 1 4.5 4.5h15a2.25 2.25 0 0 1 2.25 2.25v.34l-9.75 5.42L2.25 7.1v-.35Zm0 2.06v8.44A2.25 2.25 0 0 0 4.5 19.5h15a2.25 2.25 0 0 0 2.25-2.25V8.81l-9.2 5.11a1.5 1.5 0 0 1-1.46 0L2.25 8.81Z"
-                  />
-                </svg>
-                xw3193@columbia.edu
-              </a>
-            </li>
-            <li>
-              <a
-                class="pill"
-                href="https://github.com/xuzhongwm"
-                target="_blank"
-                rel="noopener"
-              >
-                <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
-                  <path
-                    d="M12 .5C5.73.5.5 5.73.5 12c0 5.09 3.29 9.39 7.86 10.91.58.11.79-.25.79-.56 0-.28-.01-1.02-.02-2-3.2.7-3.88-1.54-3.88-1.54-.53-1.34-1.29-1.7-1.29-1.7-1.05-.72.08-.71.08-.71 1.16.08 1.77 1.19 1.77 1.19 1.03 1.76 2.7 1.25 3.36.96.1-.75.4-1.25.73-1.54-2.55-.29-5.23-1.28-5.23-5.69 0-1.26.45-2.29 1.19-3.09-.12-.29-.52-1.46.11-3.05 0 0 .97-.31 3.18 1.18a11 11 0 0 1 2.9-.39c.98 0 1.97.13 2.9.39 2.21-1.49 3.18-1.18 3.18-1.18.63 1.59.23 2.76.11 3.05.74.8 1.19 1.83 1.19 3.09 0 4.42-2.69 5.4-5.25 5.68.41.36.78 1.06.78 2.15 0 1.55-.01 2.8-.01 3.18 0 .31.21.68.8.56A10.52 10.52 0 0 0 23.5 12C23.5 5.73 18.27.5 12 .5Z"
-                  />
-                </svg>
-                GitHub
-              </a>
-            </li>
-            <li>
-              <a
-                class="pill"
-                href="https://www.linkedin.com/in/xuzhong-wang-b7251b270/"
-                target="_blank"
-                rel="noopener"
-              >
-                <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
-                  <path
-                    d="M20.45 20.45h-3.56v-5.57c0-1.33-.02-3.04-1.85-3.04-1.86 0-2.15 1.45-2.15 2.94v5.67H9.34V9h3.42v1.56h.05c.48-.9 1.64-1.85 3.38-1.85 3.6 0 4.27 2.37 4.27 5.46v6.28ZM5.34 7.43a2.07 2.07 0 1 1 0-4.14 2.07 2.07 0 0 1 0 4.14ZM7.12 20.45H3.56V9h3.56v11.45Z"
-                  />
-                </svg>
-                LinkedIn
-              </a>
-            </li>
-          </ul>
-
-          <p class="bio">
-            Hi! I am an undergrad at Columbia University studying Computer
-            Science. I am currently interested in machine learning research,
-            specifically in post-training LLMs and AI safety. Before this, I did a
-            brief stint of research in theoretical computer science, with a focus
-            on the diameter of graph coloring reconfiguration problems.
-          </p>
-
-          <ul class="tag-row">
-            <li class="tag-label">Interests</li>
-            <li class="tag" data-graph="llm">Large Language Models</li>
-            <li class="tag" data-graph="agents">Agents</li>
-            <li class="tag" data-graph="rl">Reinforcement Learning</li>
-            <li class="tag" data-graph="graph recolor">
-              <svg class="tag-glyph" viewBox="0 0 12 12" aria-hidden="true" focusable="false">
-                <path d="M6 2.4 2.4 9.2h7.2Z" />
-                <circle class="g1" cx="6" cy="2.4" r="1.9" />
-                <circle class="g2" cx="2.4" cy="9.2" r="1.9" />
-                <circle class="g3" cx="9.6" cy="9.2" r="1.9" />
-              </svg>
-              Graph Theory
-            </li>
-          </ul>
+          <div class="avatar-frame">
+            <img
+              class="avatar"
+              src="images/selfie.jpg"
+              alt="Xuzhong Wang"
+              width="1279"
+              height="1706"
+            />
+          </div>
         </div>
       </section>
 
       <section class="section section--alt" id="research">
         <div class="wrap">
           <h2>Research</h2>
-          <p>
-            Broadly, I am interested in how agents can learn and adapt in
-            complex environments. In parallel, I study and evaluate the
-            representations in LLMs that emerge post-training—focusing on how
-            models encode, interpret, and ground knowledge about the physical
-            and conceptual world. Here are a few more concrete directions I am
-            currently exploring:
-          </p>
+          <p>My research interests are twofold:</p>
 
-          <ul class="card-grid reveal-stagger">
-            <li class="direction" data-graph="moa">
-              <span class="direction-num" aria-hidden="true"></span>
-              <h3>Multi-Objective Alignment</h3>
-              <p>
-                Develope techniques to improve how models navigate through
-                distinct objectives — accuracy, cost, and format — in reasoning,
-                coding, and tool usage.
-              </p>
-            </li>
-            <li class="direction" data-graph="unlearn">
-              <span class="direction-num" aria-hidden="true"></span>
-              <h3>Unlearning</h3>
-              <p>
-                Develop techniques to erase the impact of certain data for ML
-                models during training. Probe the LLM to see how "forget"
-                acutally works in comparison to "confusion".
-              </p>
-            </li>
-          </ul>
+          <div class="research-areas">
+            <p>
+              <strong>Post-Training &amp; Agentic Capabilities:</strong> I develop
+              algorithms and data pipelines to train more capable AI systems. To
+              be more precise, I research on how to improve post-training&#8288;—including
+              RLVR with multi-objective rewards, how to gather synthetic training data and how it shapes
+              downstream agent behavior, and how to realize co-evolving training
+              loops.
+            </p>
+
+            <p>
+              <strong>LLM Trustworthiness &amp; Safety:</strong> At the same time,
+              I am trying to understand to what extent we can trust current LLM
+              systems. My work focuses on detecting potentially tampered models,
+              characterizing reliability limits, and identifying underlying safety
+              risks.
+            </p>
+          </div>
         </div>
       </section>
 
@@ -375,13 +357,7 @@
                   </a>
                 </div>
               </div>
-              <a
-                class="pub-fig pub-fig--plate"
-                href="images/pubs/mo-ike-overview.webp"
-                target="_blank"
-                rel="noopener"
-                title="Open the method overview figure"
-              >
+              <figure class="pub-fig pub-fig--plate">
                 <img
                   src="images/pubs/mo-ike-overview.webp"
                   alt="MO-IKE method overview: a retriever policy samples prompts from preselected demonstrations, an LLM scores them, and the rewards are combined with a Lagrangian to update the policy."
@@ -390,7 +366,7 @@
                   loading="lazy"
                   decoding="async"
                 />
-              </a>
+              </figure>
             </li>
           </ul>
 
@@ -425,110 +401,119 @@
         <div class="wrap">
           <h2>Projects</h2>
 
-          <div class="panel-grid">
-            <div class="panel reveal" data-graph="moike edit">
-              <div class="panel-head">
+          <ul class="pub-list-home project-list reveal-stagger">
+            <li class="pub-card has-fig project" data-graph="moike edit">
+              <div class="pub-body">
+                <div class="pub-venue-row">
+                  <span class="badge">Python · PyTorch</span>
+                </div>
                 <h3>MO-IKE</h3>
-                <span class="badge">Python · PyTorch</span>
+                <p class="project-desc">
+                  Official implementation of our multi-objective in-context
+                  knowledge editing work. An RL-trained retriever balances edit
+                  reliability, generality, and specificity against one another.
+                </p>
+                <div class="pub-links">
+                  <a
+                    class="pub-btn"
+                    href="https://github.com/wmd3i/MO-IKE"
+                    target="_blank"
+                    rel="noopener"
+                  >
+                    <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+                      <path
+                        d="M12 .5C5.73.5.5 5.73.5 12c0 5.09 3.29 9.39 7.86 10.91.58.11.79-.25.79-.56 0-.28-.01-1.02-.02-2-3.2.7-3.88-1.54-3.88-1.54-.53-1.34-1.29-1.7-1.29-1.7-1.05-.72.08-.71.08-.71 1.16.08 1.77 1.19 1.77 1.19 1.03 1.76 2.7 1.25 3.36.96.1-.75.4-1.25.73-1.54-2.55-.29-5.23-1.28-5.23-5.69 0-1.26.45-2.29 1.19-3.09-.12-.29-.52-1.46.11-3.05 0 0 .97-.31 3.18 1.18a11 11 0 0 1 2.9-.39c.98 0 1.97.13 2.9.39 2.21-1.49 3.18-1.18 3.18-1.18.63 1.59.23 2.76.11 3.05.74.8 1.19 1.83 1.19 3.09 0 4.42-2.69 5.4-5.25 5.68.41.36.78 1.06.78 2.15 0 1.55-.01 2.8-.01 3.18 0 .31.21.68.8.56A10.52 10.52 0 0 0 23.5 12C23.5 5.73 18.27.5 12 .5Z"
+                      />
+                    </svg>
+                    Repository
+                  </a>
+                  <a class="pub-btn" href="#publications">
+                    <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+                      <path
+                        d="M6 2a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8l-6-6H6Zm7 1.5L18.5 9H13V3.5ZM8 13h8v1.5H8V13Zm0 4h8v1.5H8V17Zm0-8h3v1.5H8V9Z"
+                      />
+                    </svg>
+                    Paper
+                  </a>
+                </div>
               </div>
-              <p>
-                Official implementation of our multi-objective in-context
-                knowledge editing work. An RL-trained retriever balances edit
-                reliability, generality, and specificity against one another.
-              </p>
-              <div class="pub-links">
-                <a
-                  class="pub-btn"
-                  href="https://github.com/wmd3i/MO-IKE"
-                  target="_blank"
-                  rel="noopener"
-                >
-                  <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
-                    <path
-                      d="M12 .5C5.73.5.5 5.73.5 12c0 5.09 3.29 9.39 7.86 10.91.58.11.79-.25.79-.56 0-.28-.01-1.02-.02-2-3.2.7-3.88-1.54-3.88-1.54-.53-1.34-1.29-1.7-1.29-1.7-1.05-.72.08-.71.08-.71 1.16.08 1.77 1.19 1.77 1.19 1.03 1.76 2.7 1.25 3.36.96.1-.75.4-1.25.73-1.54-2.55-.29-5.23-1.28-5.23-5.69 0-1.26.45-2.29 1.19-3.09-.12-.29-.52-1.46.11-3.05 0 0 .97-.31 3.18 1.18a11 11 0 0 1 2.9-.39c.98 0 1.97.13 2.9.39 2.21-1.49 3.18-1.18 3.18-1.18.63 1.59.23 2.76.11 3.05.74.8 1.19 1.83 1.19 3.09 0 4.42-2.69 5.4-5.25 5.68.41.36.78 1.06.78 2.15 0 1.55-.01 2.8-.01 3.18 0 .31.21.68.8.56A10.52 10.52 0 0 0 23.5 12C23.5 5.73 18.27.5 12 .5Z"
-                    />
-                  </svg>
-                  Repository
-                </a>
-                <a class="pub-btn" href="#publications">
-                  <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
-                    <path
-                      d="M6 2a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8l-6-6H6Zm7 1.5L18.5 9H13V3.5ZM8 13h8v1.5H8V13Zm0 4h8v1.5H8V17Zm0-8h3v1.5H8V9Z"
-                    />
-                  </svg>
-                  Paper
-                </a>
-              </div>
-            </div>
+              <div class="project-stage" data-demo="objectives"></div>
+            </li>
 
-            <div class="panel reveal" data-graph="akita">
-              <div class="panel-head">
+            <li class="pub-card has-fig project" data-graph="akita">
+              <div class="pub-body">
+                <div class="pub-venue-row">
+                  <span class="badge">Go · SQLite</span>
+                </div>
                 <h3>Akita</h3>
-                <span class="badge">Go · SQLite</span>
+                <p class="project-desc">
+                  An open-source computer architecture simulator I help maintain. I
+                  contributed the data recording package under Prof.
+                  <a
+                    href="https://sarchlab.org/syifan"
+                    target="_blank"
+                    rel="noopener"
+                    >Yifan Sun</a
+                  >, for tracking simulation data across experiments.
+                </p>
+                <div class="pub-links">
+                  <a
+                    class="pub-btn"
+                    href="https://github.com/sarchlab/akita"
+                    target="_blank"
+                    rel="noopener"
+                  >
+                    <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+                      <path
+                        d="M12 .5C5.73.5.5 5.73.5 12c0 5.09 3.29 9.39 7.86 10.91.58.11.79-.25.79-.56 0-.28-.01-1.02-.02-2-3.2.7-3.88-1.54-3.88-1.54-.53-1.34-1.29-1.7-1.29-1.7-1.05-.72.08-.71.08-.71 1.16.08 1.77 1.19 1.77 1.19 1.03 1.76 2.7 1.25 3.36.96.1-.75.4-1.25.73-1.54-2.55-.29-5.23-1.28-5.23-5.69 0-1.26.45-2.29 1.19-3.09-.12-.29-.52-1.46.11-3.05 0 0 .97-.31 3.18 1.18a11 11 0 0 1 2.9-.39c.98 0 1.97.13 2.9.39 2.21-1.49 3.18-1.18 3.18-1.18.63 1.59.23 2.76.11 3.05.74.8 1.19 1.83 1.19 3.09 0 4.42-2.69 5.4-5.25 5.68.41.36.78 1.06.78 2.15 0 1.55-.01 2.8-.01 3.18 0 .31.21.68.8.56A10.52 10.52 0 0 0 23.5 12C23.5 5.73 18.27.5 12 .5Z"
+                      />
+                    </svg>
+                    Repository
+                  </a>
+                </div>
               </div>
-              <p>
-                An open-source computer architecture simulator I help maintain. I
-                contributed the data recording package under Prof.
-                <a
-                  href="https://sarchlab.org/syifan"
-                  target="_blank"
-                  rel="noopener"
-                  >Yifan Sun</a
-                >, for tracking simulation data across experiments.
-              </p>
-              <div class="pub-links">
-                <a
-                  class="pub-btn"
-                  href="https://github.com/sarchlab/akita"
-                  target="_blank"
-                  rel="noopener"
-                >
-                  <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
-                    <path
-                      d="M12 .5C5.73.5.5 5.73.5 12c0 5.09 3.29 9.39 7.86 10.91.58.11.79-.25.79-.56 0-.28-.01-1.02-.02-2-3.2.7-3.88-1.54-3.88-1.54-.53-1.34-1.29-1.7-1.29-1.7-1.05-.72.08-.71.08-.71 1.16.08 1.77 1.19 1.77 1.19 1.03 1.76 2.7 1.25 3.36.96.1-.75.4-1.25.73-1.54-2.55-.29-5.23-1.28-5.23-5.69 0-1.26.45-2.29 1.19-3.09-.12-.29-.52-1.46.11-3.05 0 0 .97-.31 3.18 1.18a11 11 0 0 1 2.9-.39c.98 0 1.97.13 2.9.39 2.21-1.49 3.18-1.18 3.18-1.18.63 1.59.23 2.76.11 3.05.74.8 1.19 1.83 1.19 3.09 0 4.42-2.69 5.4-5.25 5.68.41.36.78 1.06.78 2.15 0 1.55-.01 2.8-.01 3.18 0 .31.21.68.8.56A10.52 10.52 0 0 0 23.5 12C23.5 5.73 18.27.5 12 .5Z"
-                    />
-                  </svg>
-                  Repository
-                </a>
-              </div>
-            </div>
+              <div class="project-stage" data-demo="trace"></div>
+            </li>
 
-            <div class="panel reveal" data-graph="recolor graph">
-              <div class="panel-head">
+            <li class="pub-card has-fig project" data-graph="recolor graph">
+              <div class="pub-body">
+                <div class="pub-venue-row">
+                  <span class="badge">React · Vite</span>
+                </div>
                 <h3>Graph Recoloring</h3>
-                <span class="badge">React · Vite</span>
+                <p class="project-desc">An interactive playground for graph coloring reconfiguration.</p>
+                <div class="pub-links">
+                  <a
+                    class="pub-btn"
+                    href="https://github.com/xuzhongwm/Graph-Recoloring"
+                    target="_blank"
+                    rel="noopener"
+                  >
+                    <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+                      <path
+                        d="M12 .5C5.73.5.5 5.73.5 12c0 5.09 3.29 9.39 7.86 10.91.58.11.79-.25.79-.56 0-.28-.01-1.02-.02-2-3.2.7-3.88-1.54-3.88-1.54-.53-1.34-1.29-1.7-1.29-1.7-1.05-.72.08-.71.08-.71 1.16.08 1.77 1.19 1.77 1.19 1.03 1.76 2.7 1.25 3.36.96.1-.75.4-1.25.73-1.54-2.55-.29-5.23-1.28-5.23-5.69 0-1.26.45-2.29 1.19-3.09-.12-.29-.52-1.46.11-3.05 0 0 .97-.31 3.18 1.18a11 11 0 0 1 2.9-.39c.98 0 1.97.13 2.9.39 2.21-1.49 3.18-1.18 3.18-1.18.63 1.59.23 2.76.11 3.05.74.8 1.19 1.83 1.19 3.09 0 4.42-2.69 5.4-5.25 5.68.41.36.78 1.06.78 2.15 0 1.55-.01 2.8-.01 3.18 0 .31.21.68.8.56A10.52 10.52 0 0 0 23.5 12C23.5 5.73 18.27.5 12 .5Z"
+                      />
+                    </svg>
+                    Repository
+                  </a>
+                  <a
+                    class="pub-btn"
+                    href="https://recoloring.netlify.app/"
+                    target="_blank"
+                    rel="noopener"
+                  >
+                    <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+                      <path
+                        d="M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20Zm7.938 9h-3.15a15.65 15.65 0 0 0-1.238-5.65A8.02 8.02 0 0 1 19.938 11ZM12 4c.63 0 1.84 1.716 2.34 5H9.66C10.16 5.716 11.37 4 12 4Zm-2.55 2.35A15.65 15.65 0 0 0 8.212 11h-3.15a8.02 8.02 0 0 1 4.388-4.65ZM5.062 13h3.15c.114 2.03.52 3.955 1.238 5.65A8.02 8.02 0 0 1 5.062 13ZM12 20c-.63 0-1.84-1.716-2.34-5h4.68c-.5 3.284-1.71 5-2.34 5Zm2.55-2.35A15.65 15.65 0 0 0 15.788 13h3.15a8.02 8.02 0 0 1-4.388 4.65Z"
+                      />
+                    </svg>
+                    Website
+                  </a>
+                </div>
               </div>
-              <p>An interactive playground for graph coloring reconfiguration.</p>
-              <div class="pub-links">
-                <a
-                  class="pub-btn"
-                  href="https://github.com/xuzhongwm/Graph-Recoloring"
-                  target="_blank"
-                  rel="noopener"
-                >
-                  <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
-                    <path
-                      d="M12 .5C5.73.5.5 5.73.5 12c0 5.09 3.29 9.39 7.86 10.91.58.11.79-.25.79-.56 0-.28-.01-1.02-.02-2-3.2.7-3.88-1.54-3.88-1.54-.53-1.34-1.29-1.7-1.29-1.7-1.05-.72.08-.71.08-.71 1.16.08 1.77 1.19 1.77 1.19 1.03 1.76 2.7 1.25 3.36.96.1-.75.4-1.25.73-1.54-2.55-.29-5.23-1.28-5.23-5.69 0-1.26.45-2.29 1.19-3.09-.12-.29-.52-1.46.11-3.05 0 0 .97-.31 3.18 1.18a11 11 0 0 1 2.9-.39c.98 0 1.97.13 2.9.39 2.21-1.49 3.18-1.18 3.18-1.18.63 1.59.23 2.76.11 3.05.74.8 1.19 1.83 1.19 3.09 0 4.42-2.69 5.4-5.25 5.68.41.36.78 1.06.78 2.15 0 1.55-.01 2.8-.01 3.18 0 .31.21.68.8.56A10.52 10.52 0 0 0 23.5 12C23.5 5.73 18.27.5 12 .5Z"
-                    />
-                  </svg>
-                  Repository
-                </a>
-                <a
-                  class="pub-btn"
-                  href="https://recoloring.netlify.app/"
-                  target="_blank"
-                  rel="noopener"
-                >
-                  <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
-                    <path
-                      d="M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20Zm7.938 9h-3.15a15.65 15.65 0 0 0-1.238-5.65A8.02 8.02 0 0 1 19.938 11ZM12 4c.63 0 1.84 1.716 2.34 5H9.66C10.16 5.716 11.37 4 12 4Zm-2.55 2.35A15.65 15.65 0 0 0 8.212 11h-3.15a8.02 8.02 0 0 1 4.388-4.65ZM5.062 13h3.15c.114 2.03.52 3.955 1.238 5.65A8.02 8.02 0 0 1 5.062 13ZM12 20c-.63 0-1.84-1.716-2.34-5h4.68c-.5 3.284-1.71 5-2.34 5Zm2.55-2.35A15.65 15.65 0 0 0 15.788 13h3.15a8.02 8.02 0 0 1-4.388 4.65Z"
-                    />
-                  </svg>
-                  Website
-                </a>
-              </div>
-            </div>
-          </div>
+              <div class="project-stage" data-demo="recolor"></div>
+            </li>
+          </ul>
         </div>
       </section>
     </main>
@@ -553,6 +538,7 @@
     </footer>
 
     <script src="js/main.js?v=a49a00e9"></script>
-    <script src="js/scene.js?v=a01869b4" defer></script>
+    <script src="js/projects.js?v=e19c8686"></script>
+    <script src="js/scene.js?v=7b0aadbc" defer></script>
   </body>
 </html>

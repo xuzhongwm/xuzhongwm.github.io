@@ -1012,8 +1012,6 @@
     agents: { spot: EAST },
     rl: { spot: BASINS, groups: [G.DESCENT, G.ASCENT] },
     graph: { groups: SKY },
-    moa: { spot: BASINS, groups: [G.DESCENT] },
-    unlearn: { spot: [minima[0][0] + 0.1, minima[0][1], 0.5], groups: [G.ASCENT] },
     edit: { spot: WEST },
     moike: { spot: WEST },
     akita: { spot: SOUTH },
